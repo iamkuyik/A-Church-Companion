@@ -50,7 +50,8 @@ public final class AssetUtil {
     private AssetUtil() {}
 
     /**
-     * Warms the bible_index.json cache asynchronously on startup without blocking the UI thread.
+     * Warms the bible_index.json cache and extracts/opens the SQLite Bible database
+     * asynchronously on startup without blocking the UI thread.
      */
     public static void preloadAsync(Context context) {
         if (context == null) return;
@@ -59,6 +60,13 @@ public final class AssetUtil {
             try {
                 getCachedBibleBooks(appContext);
             } catch (Exception ignored) {}
+            DB_LOCK.writeLock().lock();
+            try {
+                ensureBibleDatabaseLocked(appContext);
+            } catch (Exception ignored) {
+            } finally {
+                DB_LOCK.writeLock().unlock();
+            }
         });
     }
 

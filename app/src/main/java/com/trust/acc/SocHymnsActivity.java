@@ -122,7 +122,6 @@ public class SocHymnsActivity extends AppCompatActivity {
 		adapter = new Listview1Adapter(listmap);
 		binding.listview1.setAdapter(adapter);
 		binding.listview1.setFastScrollEnabled(true);
-		loadHymnsAsync();
 	}
 
 	private void loadHymnsAsync() {

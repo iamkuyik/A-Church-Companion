@@ -23,6 +23,7 @@
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:gravity="center"
+			android:includeFontPadding="false"
 			android:fontFamily="@font/crimson_pro"
 			android:text="1"
 			android:textColor="@color/colorTextPrimary"

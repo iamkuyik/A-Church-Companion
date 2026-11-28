@@ -214,6 +214,14 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
             JAVA_DIR / "AssetUtil.java",
             [
                 ("cleanVerseText", "live scripture footnote/marker sanitization"),
+                ("ensureBibleDatabaseLocked(appContext)", "off-UI-thread Bible DB warmup in preloadAsync"),
+            ],
+        ),
+        (
+            JAVA_DIR / "ZoomableRecyclerView.java",
+            [
+                ("ZoomLinearLayoutManager", "1:1 zoomed vertical scroll scaling"),
+                ("dy / scaleFactor", "zoomed vertical scroll delta normalization"),
             ],
         ),
         (

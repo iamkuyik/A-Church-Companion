@@ -64,7 +64,6 @@ public class NewHymnsActivity extends AppCompatActivity {
 		setContentView(binding.getRoot());
 		SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
 		initialize();
-		loadHymnsAsync();
 
 		// Only handle incoming file intent on fresh launch, not on theme/config recreation
 		if (savedInstanceState == null) {

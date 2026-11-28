@@ -81,17 +81,22 @@ public final class TypographyHelper {
         // 1. Initialize Theme Tabs
         final Runnable refreshThemeTabs = () -> {
             String mode = themeSp.getString("mode", "system");
+            boolean isLight = "light".equalsIgnoreCase(mode);
+            boolean isDark = "dark".equalsIgnoreCase(mode);
             dialogBinding.tabThemeLight.setBackground(null);
             dialogBinding.tabThemeDark.setBackground(null);
             dialogBinding.tabThemeSystem.setBackground(null);
             dialogBinding.tabThemeLight.setTextColor(secondaryColor);
             dialogBinding.tabThemeDark.setTextColor(secondaryColor);
             dialogBinding.tabThemeSystem.setTextColor(secondaryColor);
+            dialogBinding.tabThemeLight.setSelected(isLight);
+            dialogBinding.tabThemeDark.setSelected(isDark);
+            dialogBinding.tabThemeSystem.setSelected(!isLight && !isDark);
 
-            if ("light".equalsIgnoreCase(mode)) {
+            if (isLight) {
                 dialogBinding.tabThemeLight.setBackgroundResource(R.drawable.bg_circle_accent);
                 dialogBinding.tabThemeLight.setTextColor(goldColor);
-            } else if ("dark".equalsIgnoreCase(mode)) {
+            } else if (isDark) {
                 dialogBinding.tabThemeDark.setBackgroundResource(R.drawable.bg_circle_accent);
                 dialogBinding.tabThemeDark.setTextColor(goldColor);
             } else {
@@ -125,6 +130,10 @@ public final class TypographyHelper {
         // 2. Initialize Font Family Tabs
         final Runnable refreshFontTabs = () -> {
             String family = getSavedFontFamily(activity);
+            boolean isSystem = FONT_SYSTEM.equalsIgnoreCase(family);
+            boolean isSans = FONT_SANS.equalsIgnoreCase(family);
+            boolean isSerif = FONT_SERIF.equalsIgnoreCase(family);
+            boolean isEditorial = !isSystem && !isSans && !isSerif;
             dialogBinding.tabFontSystem.setBackground(null);
             dialogBinding.tabFontEditorial.setBackground(null);
             dialogBinding.tabFontSerif.setBackground(null);
@@ -133,14 +142,18 @@ public final class TypographyHelper {
             dialogBinding.tabFontEditorial.setTextColor(secondaryColor);
             dialogBinding.tabFontSerif.setTextColor(secondaryColor);
             dialogBinding.tabFontSans.setTextColor(secondaryColor);
+            dialogBinding.tabFontSystem.setSelected(isSystem);
+            dialogBinding.tabFontSans.setSelected(isSans);
+            dialogBinding.tabFontSerif.setSelected(isSerif);
+            dialogBinding.tabFontEditorial.setSelected(isEditorial);
 
-            if (FONT_SYSTEM.equalsIgnoreCase(family)) {
+            if (isSystem) {
                 dialogBinding.tabFontSystem.setBackgroundResource(R.drawable.bg_circle_accent);
                 dialogBinding.tabFontSystem.setTextColor(goldColor);
-            } else if (FONT_SANS.equalsIgnoreCase(family)) {
+            } else if (isSans) {
                 dialogBinding.tabFontSans.setBackgroundResource(R.drawable.bg_circle_accent);
                 dialogBinding.tabFontSans.setTextColor(goldColor);
-            } else if (FONT_SERIF.equalsIgnoreCase(family)) {
+            } else if (isSerif) {
                 dialogBinding.tabFontSerif.setBackgroundResource(R.drawable.bg_circle_accent);
                 dialogBinding.tabFontSerif.setTextColor(goldColor);
             } else {

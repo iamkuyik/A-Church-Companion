@@ -64,7 +64,8 @@ public class HymnRepository {
     private final Gson mGson = new Gson();
 
     private final Map<String, ArrayList<HashMap<String, Object>>> mMergedCache = new HashMap<>();
-    private Set<String> mAssetPdfCache = null;
+    private volatile Set<String> mImportedPdfCache = null;
+    private volatile Set<String> mAssetPdfCache = null;
 
     public static HymnRepository getInstance(Context context) {
         if (sInstance == null) {
@@ -83,12 +84,14 @@ public class HymnRepository {
     }
 
     /**
-     * Warms all three hymnal caches in the background on startup so first open is instant.
+     * Warms all three hymnal caches and PDF score index in the background on startup so first open is instant.
      */
     public void preloadAllAsync() {
         AccApplication.ioExecutor().execute(() -> {
             try {
                 sweepStaleStagingDirectories();
+                getImportedPdfSet();
+                getAssetPdfSet();
                 getHymns(CATEGORY_SOC);
                 getHymns(CATEGORY_EFIK);
                 getHymns(CATEGORY_NEW);
@@ -231,40 +234,71 @@ public class HymnRepository {
         return pdfName;
     }
 
-    public synchronized boolean hasPdfAvailable(String pdfName) {
-        if (pdfName == null || pdfName.trim().isEmpty()) return false;
-        File directFile = new File(pdfName);
-        if (directFile.isAbsolute() && directFile.exists() && directFile.length() > 0) {
-            return true;
+    private Set<String> getImportedPdfSet() {
+        Set<String> cached = mImportedPdfCache;
+        if (cached != null) {
+            return cached;
         }
-        String safeName = sanitizeFileName(pdfName);
-        if (safeName.isEmpty()) return false;
-
-        File importedFile = new File(new File(mContext.getFilesDir(), SCORES_DIR), safeName);
-        if (importedFile.exists() && importedFile.length() > 0) {
-            return true;
+        synchronized (this) {
+            if (mImportedPdfCache != null) {
+                return mImportedPdfCache;
+            }
+            Set<String> found = new HashSet<>();
+            File scoresDir = new File(mContext.getFilesDir(), SCORES_DIR);
+            File[] files = scoresDir.listFiles();
+            if (files != null) {
+                for (File f : files) {
+                    String name = f.getName();
+                    if (f.isFile() && f.length() > 0 && name.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+                        found.add(name);
+                    }
+                }
+            }
+            mImportedPdfCache = java.util.Collections.unmodifiableSet(found);
+            return mImportedPdfCache;
         }
+    }
 
-        if (mAssetPdfCache == null) {
-            mAssetPdfCache = new HashSet<>();
+    private Set<String> getAssetPdfSet() {
+        Set<String> cached = mAssetPdfCache;
+        if (cached != null) {
+            return cached;
+        }
+        synchronized (this) {
+            if (mAssetPdfCache != null) {
+                return mAssetPdfCache;
+            }
+            Set<String> found = new HashSet<>();
             try {
                 String[] assets = mContext.getAssets().list("");
                 if (assets != null) {
                     for (String a : assets) {
                         if (a.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-                            mAssetPdfCache.add(a);
+                            found.add(a);
                         }
                     }
                 }
             } catch (IOException ignored) {}
+            mAssetPdfCache = java.util.Collections.unmodifiableSet(found);
+            return mAssetPdfCache;
         }
-        return mAssetPdfCache.contains(safeName);
+    }
+
+    public boolean hasPdfAvailable(String pdfName) {
+        if (pdfName == null || pdfName.trim().isEmpty()) return false;
+        if (pdfName.indexOf('/') >= 0 || pdfName.indexOf(File.separatorChar) >= 0) {
+            File directFile = new File(pdfName);
+            if (directFile.isAbsolute() && directFile.exists() && directFile.length() > 0) {
+                return true;
+            }
+        }
+        String safeName = sanitizeFileName(pdfName);
+        if (safeName.isEmpty()) return false;
+        return getImportedPdfSet().contains(safeName) || getAssetPdfSet().contains(safeName);
     }
 
     public int getImportedScoresCount() {
-        File scoresDir = new File(mContext.getFilesDir(), SCORES_DIR);
-        File[] files = scoresDir.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".pdf"));
-        return files != null ? files.length : 0;
+        return getImportedPdfSet().size();
     }
 
     static boolean isNumberedHymnal(String category) {
@@ -1068,6 +1102,7 @@ public class HymnRepository {
                         savedScores++;
                     }
                 }
+                mImportedPdfCache = null;
             }
 
             for (Map.Entry<String, ArrayList<HashMap<String, Object>>> entry : preview.toSave.entrySet()) {
@@ -1241,6 +1276,7 @@ public class HymnRepository {
                 f.delete();
             }
         }
+        mImportedPdfCache = null;
         AssetUtil.resetImportedBibleDatabase(mContext);
     }
 
@@ -1264,5 +1300,6 @@ public class HymnRepository {
                 }
             }
         }
+        mImportedPdfCache = null;
     }
 }

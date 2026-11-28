@@ -79,6 +79,7 @@ public class LyricsActivity extends AppCompatActivity {
 
 		// Long-press bookmark star opens Saved Manager
 		binding.btnBookmark.setOnLongClickListener(v -> {
+			v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
 			startActivity(new Intent(this, SavedActivity.class));
 			return true;
 		});

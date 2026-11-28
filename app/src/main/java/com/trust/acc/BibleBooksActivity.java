@@ -239,7 +239,10 @@ public class BibleBooksActivity extends AppCompatActivity {
 	}
 
 	private void updateTabs() {
-		if ("ot".equals(currentTestament)) {
+		boolean isOt = "ot".equals(currentTestament);
+		binding.tabOt.setSelected(isOt);
+		binding.tabNt.setSelected(!isOt);
+		if (isOt) {
 			binding.tabOt.setBackgroundResource(R.drawable.bg_circle_accent);
 			binding.tabOt.setTextColor(ContextCompat.getColor(this, R.color.colorAntiqueGold));
 			binding.tabNt.setBackground(null);

@@ -30,6 +30,8 @@
 	<color name="colorSearchBg">#121928</color>
 	<color name="colorBadgeBg">#182236</color>
 	<color name="colorSubtleGoldStroke">#4DD4AF37</color>
+	<color name="colorBadgeEmeraldBg">#263B9B78</color>
+	<color name="colorBadgeEmeraldStroke">#663B9B78</color>
 	<color name="colorVerseHighlightBg">#3B2F0B</color>
 	<color name="colorVerseHighlightStroke">#D4AF37</color>
 	<color name="colorControlHighlight">#182236</color>

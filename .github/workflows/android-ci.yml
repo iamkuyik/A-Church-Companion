@@ -20,7 +20,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify release tag is merged into main & matches versionName
+      - name: Verify release tag is merged into main & matches versionName / versionCode
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
@@ -36,6 +36,17 @@ jobs:
           if [ "$APP_VER" != "$TAG_VER" ]; then
             echo "ERROR: Tag ${GITHUB_REF_NAME} does not match app/build.gradle versionName \"$APP_VER\"."
             exit 1
+          fi
+          CUR_CODE=$(grep -E 'versionCode[[:space:]]+[0-9]+' app/build.gradle | head -n 1 | sed -E 's/[^0-9]*([0-9]+).*/\1/')
+          PREV_TAG=$(gh api "repos/${{ github.repository }}/releases" --jq "[.[] | select(.tag_name != \"${GITHUB_REF_NAME}\")][0].tag_name // empty")
+          if [ -n "$PREV_TAG" ]; then
+            PREV_GRADLE=$(gh api "repos/${{ github.repository }}/contents/app/build.gradle?ref=${PREV_TAG}" -H "Accept: application/vnd.github.raw")
+            PREV_CODE=$(printf '%s\n' "$PREV_GRADLE" | grep -E 'versionCode[[:space:]]+[0-9]+' | head -n 1 | sed -E 's/[^0-9]*([0-9]+).*/\1/')
+            echo "Current versionCode=${CUR_CODE}, previous release ${PREV_TAG} versionCode=${PREV_CODE}"
+            if [ -n "$PREV_CODE" ] && [ "$CUR_CODE" -le "$PREV_CODE" ]; then
+              echo "ERROR: versionCode ($CUR_CODE) must be strictly greater than ${PREV_TAG} ($PREV_CODE)."
+              exit 1
+            fi
           fi
 
       - name: Set up JDK 17
@@ -114,10 +125,13 @@ jobs:
         if: always()
         run: rm -f keystore.properties "${RUNNER_TEMP}/acc-open-release.jks"
 
-      - name: Upload APK Artifacts
+      - name: Upload APK Artifacts (Manual Dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ACC-Open-apks-${{ github.run_number }}
+          retention-days: 3
           path: |
             dist/*.apk
           if-no-files-found: error

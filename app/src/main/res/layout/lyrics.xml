@@ -39,6 +39,7 @@
 				android:id="@+id/header_title"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
+				android:includeFontPadding="false"
 				android:fontFamily="@font/crimson_pro"
 				android:text="Hymn"
 				android:textColor="@color/colorTextPrimary"
@@ -91,7 +92,7 @@
 			android:layout_height="48dp"
 			android:background="?android:attr/selectableItemBackgroundBorderless"
 			android:src="@drawable/ic_bookmark_border"
-			android:contentDescription="Save"
+			android:contentDescription="Save (hold to view all bookmarks)"
 			app:tint="@color/colorTextPrimary" />
 	</LinearLayout>
 
@@ -124,6 +125,7 @@
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:gravity="center"
+				android:includeFontPadding="false"
 				android:fontFamily="@font/crimson_pro"
 				android:text="Hymn Title"
 				android:textColor="@color/colorTextPrimary"

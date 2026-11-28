@@ -254,4 +254,15 @@ public class CoreFeatureRegressionTest {
         assertEquals("<i><font color='#787167'>(Echo harmony)</font></i><br>",
                 LyricsActivity.formatHymnLineHtml(pureEcho, "#9A722C", "#787167"));
     }
+
+    @Test
+    public void normalizeEfik_asciiFastPathAndDiacriticsProduceExactOutput() {
+        String lowerAscii = "44. beyond the sunset";
+        // Pure lowercase ASCII without backticks returns identical string instance with 0 extra allocation
+        assertEquals(lowerAscii, EfikHymnsActivity.normalizeEfik(lowerAscii));
+        assertEquals("44. 'tis so sweet to trust in jesus!",
+                EfikHymnsActivity.normalizeEfik("44. `Tis So Sweet To Trust In Jesus!"));
+        assertEquals("edisana ngwed abasi nnyin o u e o n",
+                EfikHymnsActivity.normalizeEfik("Edisana Ŋwed Abasi N̄nyịn Ɔ Ụ Ẹ Ọ Ñ"));
+    }
 }
