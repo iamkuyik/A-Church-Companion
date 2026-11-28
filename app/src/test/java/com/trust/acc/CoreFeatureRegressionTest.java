@@ -149,4 +149,109 @@ public class CoreFeatureRegressionTest {
         assertEquals("bible_verse_230_23_1", SavedManager.getVerseBookmarkId("230", 23, "1"));
         assertEquals("bible_verse_260_2_1", SavedManager.getVerseBookmarkId("260", 2, "1"));
     }
+
+    @Test
+    public void hymnRepository_numberedHymnalsPreserveDuplicateTitlePairsAndOrder() {
+        HashMap<String, Object> soc44 = new HashMap<>();
+        soc44.put("Title", "44. Beyond the Sunset");
+        soc44.put("Lyrics", "Tune one stanza");
+
+        HashMap<String, Object> soc47 = new HashMap<>();
+        soc47.put("Title", "47. Beyond the Sunset");
+        soc47.put("Lyrics", "Tune two stanza");
+
+        HashMap<String, Object> efik36 = new HashMap<>();
+        efik36.put("Title", "36. O! YAK NNYIN IKƆM ƆBƆŊ");
+        efik36.put("Lyrics", "First arrangement");
+
+        HashMap<String, Object> efik113 = new HashMap<>();
+        efik113.put("Title", "113. O! YAK NNYIN IKƆM ƆBƆŊ");
+        efik113.put("Lyrics", "Second arrangement");
+
+        // Primary IDs must key on unique hymn numbers, never collapsing distinct hymns sharing a title
+        assertEquals("num:44", HymnRepository.getHymnPrimaryIdKey(HymnRepository.CATEGORY_SOC, "44. Beyond the Sunset"));
+        assertEquals("num:47", HymnRepository.getHymnPrimaryIdKey(HymnRepository.CATEGORY_SOC, "47. Beyond the Sunset"));
+        assertEquals("num:1a", HymnRepository.getHymnPrimaryIdKey(HymnRepository.CATEGORY_SOC, "1a. Tell Them of Jesus"));
+        assertEquals("num:36", HymnRepository.getHymnPrimaryIdKey(HymnRepository.CATEGORY_EFIK, "36. O! YAK NNYIN IKƆM ƆBƆŊ"));
+        assertEquals("num:113", HymnRepository.getHymnPrimaryIdKey(HymnRepository.CATEGORY_EFIK, "113. O! YAK NNYIN IKƆM ƆBƆŊ"));
+
+        ArrayList<HashMap<String, Object>> targetSoc = new ArrayList<>();
+        HashMap<String, Integer> customIdxMap = new HashMap<>();
+        HashMap<String, HashMap<String, Object>> emptyBase = new HashMap<>();
+
+        assertFalse(HymnRepository.applyIncomingHymn(HymnRepository.CATEGORY_SOC, targetSoc, customIdxMap, emptyBase, soc44));
+        assertFalse(HymnRepository.applyIncomingHymn(HymnRepository.CATEGORY_SOC, targetSoc, customIdxMap, emptyBase, soc47));
+        assertEquals(2, targetSoc.size());
+        assertEquals("44. Beyond the Sunset", targetSoc.get(0).get("Title"));
+        assertEquals("47. Beyond the Sunset", targetSoc.get(1).get("Title"));
+
+        // Updating #44 updates only #44 in-place without touching #47
+        HashMap<String, Object> soc44Update = new HashMap<>();
+        soc44Update.put("Title", "44. Beyond the Sunset");
+        soc44Update.put("Lyrics", "Updated tune one stanza");
+        assertTrue(HymnRepository.applyIncomingHymn(HymnRepository.CATEGORY_SOC, targetSoc, customIdxMap, emptyBase, soc44Update));
+        assertEquals(2, targetSoc.size());
+        assertEquals("Updated tune one stanza", targetSoc.get(0).get("Lyrics"));
+        assertEquals("Tune two stanza", targetSoc.get(1).get("Lyrics"));
+
+        // Merging Efik custom updates preserves both #36 and #113
+        ArrayList<HashMap<String, Object>> efikBase = new ArrayList<>();
+        efikBase.add(efik36);
+        efikBase.add(efik113);
+        ArrayList<HashMap<String, Object>> efikMerged =
+                HymnRepository.mergeCategoryHymns(HymnRepository.CATEGORY_EFIK, efikBase, new ArrayList<>());
+        assertEquals(2, efikMerged.size());
+    }
+
+    @Test
+    public void hymnRepository_unnumberedFallbackAndPdfPreservationOnLyricUpdate() {
+        // Unnumbered hymns fall back to cleanKey
+        assertEquals("clean:in christ alone",
+                HymnRepository.getHymnPrimaryIdKey(HymnRepository.CATEGORY_NEW, "In Christ Alone"));
+        assertEquals("clean:custom worship song",
+                HymnRepository.getHymnPrimaryIdKey(HymnRepository.CATEGORY_SOC, "Custom Worship Song"));
+
+        // Existing non-empty PDF_File must be preserved during lyric-only updates
+        HashMap<String, Object> baseHymn = new HashMap<>();
+        baseHymn.put("Title", "All Hail the Power");
+        baseHymn.put("Lyrics", "Original lyrics");
+        baseHymn.put("PDF_File", "ALL HAIL THE POWER.pdf");
+
+        HashMap<String, HashMap<String, Object>> baseByKey = new HashMap<>();
+        baseByKey.put(HymnRepository.getHymnPrimaryIdKey(HymnRepository.CATEGORY_NEW, "All Hail the Power"), baseHymn);
+
+        ArrayList<HashMap<String, Object>> targetNew = new ArrayList<>();
+        HashMap<String, Integer> idxMap = new HashMap<>();
+
+        HashMap<String, Object> lyricOnlyUpdate = new HashMap<>();
+        lyricOnlyUpdate.put("Title", "All Hail the Power");
+        lyricOnlyUpdate.put("Lyrics", "Refined stanza lyrics");
+        lyricOnlyUpdate.put("PDF_File", "");
+
+        assertTrue(HymnRepository.applyIncomingHymn(HymnRepository.CATEGORY_NEW, targetNew, idxMap, baseByKey, lyricOnlyUpdate));
+        assertEquals(1, targetNew.size());
+        assertEquals("ALL HAIL THE POWER.pdf", targetNew.get(0).get("PDF_File"));
+
+        // Subsequent lyric-only update against custom list also preserves PDF_File
+        HashMap<String, Object> secondLyricUpdate = new HashMap<>();
+        secondLyricUpdate.put("Title", "All Hail the Power");
+        secondLyricUpdate.put("Lyrics", "Third stanza revision");
+        secondLyricUpdate.put("PDF_File", "   ");
+
+        assertTrue(HymnRepository.applyIncomingHymn(HymnRepository.CATEGORY_NEW, targetNew, idxMap, baseByKey, secondLyricUpdate));
+        assertEquals(1, targetNew.size());
+        assertEquals("Third stanza revision", targetNew.get(0).get("Lyrics"));
+        assertEquals("ALL HAIL THE POWER.pdf", targetNew.get(0).get("PDF_File"));
+    }
+
+    @Test
+    public void formatHymnLineHtml_keepsLeadVocalsUndimmedBetweenParentheticalEchoes() {
+        String mixedLine = "(You will) Find a little talk with Jesus makes it right (it makes it right)";
+        String html = LyricsActivity.formatHymnLineHtml(mixedLine, "#9A722C", "#787167");
+        assertTrue(html.contains("<i><font color='#787167'>(You will)</font></i> Find a little talk with Jesus makes it right <i><font color='#787167'>(it makes it right)</font></i><br>"));
+
+        String pureEcho = "(Echo harmony)";
+        assertEquals("<i><font color='#787167'>(Echo harmony)</font></i><br>",
+                LyricsActivity.formatHymnLineHtml(pureEcho, "#9A722C", "#787167"));
+    }
 }

@@ -40,6 +40,7 @@ def check_manifest(errors: list[str]) -> list[str]:
     launchers: list[str] = []
     activities: list[str] = []
     has_acc_view_intent = False
+    has_acc_mime_intent = False
 
     for act in app.findall("activity"):
         name = act.attrib.get(f"{ANDROID_NS}name", "")
@@ -53,16 +54,24 @@ def check_manifest(errors: list[str]) -> list[str]:
                 launchers.append(short)
             if short == "NewHymnsActivity" and "android.intent.action.VIEW" in actions:
                 patterns = [d.attrib.get(f"{ANDROID_NS}pathPattern", "") for d in intent_filter.findall("data")]
+                mimes = [d.attrib.get(f"{ANDROID_NS}mimeType", "") for d in intent_filter.findall("data")]
                 if any(".acc" in p for p in patterns):
                     has_acc_view_intent = True
+                if "application/vnd.americandynamics.acc" in mimes and "application/x-zip-compressed" in [
+                    d.attrib.get(f"{ANDROID_NS}mimeType", "")
+                    for f in app.findall("activity")
+                    for inf in f.findall("intent-filter")
+                    for d in inf.findall("data")
+                ]:
+                    has_acc_mime_intent = True
 
     if launchers != ["MainActivity"]:
         errors.append(
             f"AndroidManifest.xml: expected MainActivity as sole LAUNCHER, found {launchers}"
         )
-    if not has_acc_view_intent:
+    if not has_acc_view_intent or not has_acc_mime_intent:
         errors.append(
-            "AndroidManifest.xml: NewHymnsActivity must retain ACTION_VIEW intent filter for .acc packs"
+            "AndroidManifest.xml: NewHymnsActivity must retain ACTION_VIEW filters for .acc, application/vnd.americandynamics.acc, and application/x-zip-compressed"
         )
     return activities
 

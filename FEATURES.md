@@ -39,14 +39,14 @@ This file is the source of truth for user-facing behaviors in A Church Companion
   - `123` / `ABC` numeric keypad mode toggle (`btnKeypadMode`) and fast scroll.
 - **`NewHymnsActivity`**:
   - Async hymn loading, alphabetical sorting, ranked search with Clear Search (`✕`), and empty-search state.
-  - Create custom hymn modal (`btnImport` / `+`) and export/import of `.acc`, `.hymn`, and `.json` packs (including split text/Bible + PDF score packs with deduplication and preview dialog).
-  - Deep-link `ACTION_VIEW` intent filters in `AndroidManifest.xml` for `.acc`, `.hymn`, and `.json` files (rejects `.apk` safely).
+  - Create custom hymn modal (`btnImport` / `+`) and offline export/import of `.acc`, `.hymn`, and `.json` packs (`*/*` document picker, fixed hymn-number primary IDs for numbered hymnals, `PDF_File` preservation on lyric-only updates, and preview dialog).
+  - Deep-link `ACTION_VIEW` intent filters in `AndroidManifest.xml` for `application/vnd.americandynamics.acc`, `application/x-zip-compressed`, `.acc`, `.hymn`, and `.json` files (rejects `.apk` safely).
 - **`LyricsActivity`**:
   - Horizontal swipe (`GestureDetector` + `dispatchTouchEvent`) for Previous / Next Hymn.
   - Share / Copy Hymn button (`btnShare`), typography popover (`btnAa`), hymn bookmark toggle (`btnBookmark`) with long-press to open `SavedActivity`.
 - **`NewLyricsActivity` + `PdfRendererHelper` + `PdfPageAdapter` + `ZoomableRecyclerView`**:
   - Lyrics view with horizontal swipe for Previous / Next Hymn (disabled while viewing PDF score so pan/zoom works cleanly) and Share / Copy Hymn button (`btnShare`).
-  - Toggle between Lyrics and zoomable PDF Musical Score (`ZoomableRecyclerView` with pinch-to-zoom and double-tap zoom).
+  - Toggle between Lyrics and zoomable PDF Musical Score (`ZoomableRecyclerView` with pinch-to-zoom and double-tap zoom) whenever the hymn's PDF score is installed locally (score bar hidden cleanly when not installed; all imports go through `+` in `NewHymnsActivity`).
   - `PdfRendererHelper` renders strictly with `Bitmap.Config.ARGB_8888` on warm parchment background (capped at 1800px wide with OOM fallback).
   - `PdfPageAdapter` clears recycled images with `setImageDrawable(null)` and keeps a non-zero loading placeholder height.
 

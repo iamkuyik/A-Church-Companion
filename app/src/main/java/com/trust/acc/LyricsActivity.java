@@ -10,7 +10,6 @@ import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Html;
-import android.text.TextUtils;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.WindowManager;
@@ -29,6 +28,7 @@ import java.util.regex.Pattern;
 public class LyricsActivity extends AppCompatActivity {
 
 	private static final String STATE_HYMN_INDEX = "state_hymn_index";
+	private static final String STATE_SCROLL_Y = "state_scroll_y";
 	private static final Pattern PAREN_PATTERN = Pattern.compile("\\(([^)]+)\\)");
 
 	private LyricsBinding binding;
@@ -57,6 +57,9 @@ public class LyricsActivity extends AppCompatActivity {
 	protected void onSaveInstanceState(@NonNull Bundle outState) {
 		super.onSaveInstanceState(outState);
 		outState.putInt(STATE_HYMN_INDEX, currentHymnIndex);
+		if (binding != null) {
+			outState.putInt(STATE_SCROLL_Y, binding.vscroll1.getScrollY());
+		}
 	}
 
 	@Override
@@ -198,6 +201,7 @@ public class LyricsActivity extends AppCompatActivity {
 			currentSourceType = passedType;
 		}
 		final int restoredIndex = savedInstanceState != null ? savedInstanceState.getInt(STATE_HYMN_INDEX, -1) : -1;
+		final int restoredScrollY = savedInstanceState != null ? savedInstanceState.getInt(STATE_SCROLL_Y, 0) : 0;
 
 		applyTypographyPreferences();
 
@@ -209,6 +213,9 @@ public class LyricsActivity extends AppCompatActivity {
 			binding.headerTitle.setText(currentRawTitle);
 			binding.tvLyrics.setText(formatHymnLyrics(this, currentRawLyrics));
 			updateBookmarkIcon();
+			if (restoredScrollY > 0) {
+				binding.vscroll1.post(() -> binding.vscroll1.scrollTo(0, restoredScrollY));
+			}
 		}
 
 		// Load full hymnal asynchronously for horizontal swipe navigation & state restoration
@@ -238,7 +245,21 @@ public class LyricsActivity extends AppCompatActivity {
 					currentHymnIndex = finalIdx;
 					if (restoredIndex != -1) {
 						displayHymn(finalIdx);
+						if (restoredScrollY > 0) {
+							binding.vscroll1.post(() -> binding.vscroll1.scrollTo(0, restoredScrollY));
+						}
 					} else {
+						// Refresh lyrics from repository in case a saved bookmark held an outdated snapshot
+						HashMap<String, Object> latest = loaded.get(finalIdx);
+						String latestTitle = latest.get("Title") != null ? latest.get("Title").toString() : currentRawTitle;
+						String latestLyrics = latest.get("Lyrics") != null ? latest.get("Lyrics").toString() : currentRawLyrics;
+						if (!latestTitle.equals(currentRawTitle) || !latestLyrics.equals(currentRawLyrics)) {
+							currentRawTitle = latestTitle;
+							currentRawLyrics = latestLyrics;
+							binding.tvTitle.setText(currentRawTitle);
+							binding.headerTitle.setText(currentRawTitle);
+							binding.tvLyrics.setText(formatHymnLyrics(this, currentRawLyrics));
+						}
 						updateBookmarkIcon();
 					}
 				}
@@ -261,9 +282,39 @@ public class LyricsActivity extends AppCompatActivity {
 		updateBookmarkIcon();
 	}
 
+	static String escapeHtml(String text) {
+		if (text == null || text.isEmpty()) return "";
+		StringBuilder out = new StringBuilder(text.length() + 16);
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			switch (c) {
+				case '&': out.append("&amp;"); break;
+				case '<': out.append("&lt;"); break;
+				case '>': out.append("&gt;"); break;
+				case '"': out.append("&quot;"); break;
+				case '\'': out.append("&#39;"); break;
+				default: out.append(c); break;
+			}
+		}
+		return out.toString();
+	}
+
+	static String formatHymnLineHtml(String rawLine, String goldHex, String echoHex) {
+		String line = rawLine != null ? rawLine.trim() : "";
+		if (line.equalsIgnoreCase("[CHORUS]") || line.equalsIgnoreCase("CHORUS:")) {
+			return "<br><font color='" + goldHex + "'><b>— CHORUS —</b></font><br>";
+		}
+		if (line.equalsIgnoreCase("[REFRAIN]") || line.equalsIgnoreCase("REFRAIN:")) {
+			return "<br><font color='" + goldHex + "'><b>— REFRAIN —</b></font><br>";
+		}
+		String encoded = escapeHtml(line);
+		encoded = PAREN_PATTERN.matcher(encoded).replaceAll("<i><font color='" + echoHex + "'>($1)</font></i>");
+		return encoded + "<br>";
+	}
+
 	/**
 	 * Formats hymn lyrics into Sacred Editorial HTML, styling [CHORUS] and [REFRAIN] headers
-	 * in theme-aware gold and parenthetical harmony/echo lines in theme-aware muted italics.
+	 * in theme-aware gold and parenthetical harmony/echo phrases in theme-aware muted italics.
 	 */
 	public static CharSequence formatHymnLyrics(Context context, String raw) {
 		if (raw == null || raw.isEmpty()) return "";
@@ -276,24 +327,7 @@ public class LyricsActivity extends AppCompatActivity {
 		StringBuilder sb = new StringBuilder(raw.length() + 128);
 
 		for (int i = 0; i < lines.length; i++) {
-			String line = lines[i].trim();
-			if (line.equalsIgnoreCase("[CHORUS]") || line.equalsIgnoreCase("CHORUS:")) {
-				sb.append("<br><font color='").append(goldHex).append("'><b>— CHORUS —</b></font><br>");
-				continue;
-			}
-			if (line.equalsIgnoreCase("[REFRAIN]") || line.equalsIgnoreCase("REFRAIN:")) {
-				sb.append("<br><font color='").append(goldHex).append("'><b>— REFRAIN —</b></font><br>");
-				continue;
-			}
-
-			if (line.startsWith("(") && line.endsWith(")")) {
-				line = "<i><font color='" + echoHex + "'>" + TextUtils.htmlEncode(line) + "</font></i>";
-			} else {
-				line = TextUtils.htmlEncode(line);
-				line = PAREN_PATTERN.matcher(line).replaceAll("<i><font color='" + echoHex + "'>($1)</font></i>");
-			}
-
-			sb.append(line).append("<br>");
+			sb.append(formatHymnLineHtml(lines[i], goldHex, echoHex));
 		}
 
 		return Html.fromHtml(sb.toString(), Html.FROM_HTML_MODE_COMPACT);

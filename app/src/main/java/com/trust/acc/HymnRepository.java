@@ -88,11 +88,26 @@ public class HymnRepository {
     public void preloadAllAsync() {
         AccApplication.ioExecutor().execute(() -> {
             try {
+                sweepStaleStagingDirectories();
                 getHymns(CATEGORY_SOC);
                 getHymns(CATEGORY_EFIK);
                 getHymns(CATEGORY_NEW);
             } catch (Exception ignored) {}
         });
+    }
+
+    private void sweepStaleStagingDirectories() {
+        File cacheDir = mContext.getCacheDir();
+        if (cacheDir == null || !cacheDir.exists()) return;
+        File[] stale = cacheDir.listFiles((dir, name) -> name != null && name.startsWith("import_staging_"));
+        if (stale != null) {
+            long cutoff = System.currentTimeMillis() - 30L * 60L * 1000L; // >30 min old
+            for (File f : stale) {
+                if (f.lastModified() < cutoff) {
+                    deleteRecursive(f);
+                }
+            }
+        }
     }
 
     private void ensureDirectories() {
@@ -252,6 +267,183 @@ public class HymnRepository {
         return files != null ? files.length : 0;
     }
 
+    static boolean isNumberedHymnal(String category) {
+        return CATEGORY_SOC.equalsIgnoreCase(category) || CATEGORY_EFIK.equalsIgnoreCase(category);
+    }
+
+    static String extractHymnNumberId(String fullTitle) {
+        if (fullTitle == null) return "";
+        java.util.regex.Matcher m = EfikHymnsActivity.HYMN_NUM_PATTERN.matcher(fullTitle.trim());
+        if (m.find()) {
+            return m.group(1).trim().toLowerCase(Locale.ROOT);
+        }
+        return "";
+    }
+
+    /**
+     * Computes the deduplication/merge key for a hymn.
+     * In numbered hymnals (SoC and Efik), hymn numbers are fixed, unique primary IDs ("num:44", "num:47")
+     * and are never collapsed by title; cleanKey is used only when a hymn entry has no number.
+     */
+    static String getHymnPrimaryIdKey(String category, String fullTitle) {
+        if (fullTitle == null) return "";
+        String trimmed = fullTitle.trim();
+        if (trimmed.isEmpty()) return "";
+        if (isNumberedHymnal(category)) {
+            String numId = extractHymnNumberId(trimmed);
+            if (!numId.isEmpty()) {
+                return "num:" + numId;
+            }
+        }
+        String clean = normalizeCleanTitleKey(trimmed);
+        if (!clean.isEmpty()) {
+            return "clean:" + clean;
+        }
+        return "exact:" + trimmed.toLowerCase(Locale.ROOT);
+    }
+
+    static void preserveExistingPdfIfBlank(HashMap<String, Object> existing, HashMap<String, Object> incoming) {
+        if (existing == null || incoming == null) return;
+        Object incPdf = incoming.get("PDF_File");
+        boolean incBlank = incPdf == null || incPdf.toString().trim().isEmpty();
+        if (incBlank) {
+            Object exPdf = existing.get("PDF_File");
+            if (exPdf != null && !exPdf.toString().trim().isEmpty()) {
+                incoming.put("PDF_File", exPdf.toString().trim());
+            }
+        }
+    }
+
+    static boolean applyIncomingHymn(
+            String category,
+            List<HashMap<String, Object>> targetList,
+            Map<String, Integer> customIdxMap,
+            Map<String, HashMap<String, Object>> baseByKey,
+            HashMap<String, Object> hymn) {
+        String title = extractTitleStatic(hymn);
+        String primaryKey = getHymnPrimaryIdKey(category, title);
+        String exactKey = title.isEmpty() ? "" : ("exact:" + title.toLowerCase(Locale.ROOT));
+
+        Integer matchIndex = !primaryKey.isEmpty() ? customIdxMap.get(primaryKey) : null;
+        if (matchIndex == null && !exactKey.isEmpty()) {
+            matchIndex = customIdxMap.get(exactKey);
+        }
+
+        HashMap<String, Object> matchedBase = null;
+        if (baseByKey != null) {
+            if (!primaryKey.isEmpty()) matchedBase = baseByKey.get(primaryKey);
+            if (matchedBase == null && !exactKey.isEmpty()) matchedBase = baseByKey.get(exactKey);
+        }
+
+        boolean isUpdate = (matchIndex != null) || (matchedBase != null);
+
+        if (matchIndex != null) {
+            HashMap<String, Object> existing = targetList.get(matchIndex);
+            preserveExistingPdfIfBlank(existing, hymn);
+            if (matchedBase != null) {
+                preserveExistingPdfIfBlank(matchedBase, hymn);
+            }
+            targetList.set(matchIndex, hymn);
+        } else {
+            if (matchedBase != null) {
+                preserveExistingPdfIfBlank(matchedBase, hymn);
+            }
+            int newIdx = targetList.size();
+            targetList.add(hymn);
+            if (!primaryKey.isEmpty()) customIdxMap.put(primaryKey, newIdx);
+            if (!exactKey.isEmpty()) customIdxMap.put(exactKey, newIdx);
+        }
+        return isUpdate;
+    }
+
+    private static String extractTitleStatic(HashMap<String, Object> item) {
+        if (item == null) return "";
+        Object t = item.get("Title");
+        if (t == null) t = item.get("title");
+        return t != null ? t.toString().trim() : "";
+    }
+
+    static ArrayList<HashMap<String, Object>> mergeCategoryHymns(
+            String category,
+            List<HashMap<String, Object>> baseList,
+            List<HashMap<String, Object>> customList) {
+        ArrayList<HashMap<String, Object>> merged;
+
+        if (customList.size() >= baseList.size() && customList.size() >= 45) {
+            // Full hymnal pack imported (e.g., 738 SoC or 55 New): keep every customList item intact in order
+            Map<String, HashMap<String, Object>> baseByPrimary = new HashMap<>(baseList.size() * 2);
+            for (HashMap<String, Object> baseItem : baseList) {
+                String pk = getHymnPrimaryIdKey(category, extractTitleStatic(baseItem));
+                if (!pk.isEmpty() && !baseByPrimary.containsKey(pk)) {
+                    baseByPrimary.put(pk, baseItem);
+                }
+            }
+
+            merged = new ArrayList<>(customList.size() + 16);
+            Set<String> coveredPrimary = new HashSet<>(customList.size() * 2);
+            Set<String> coveredCleanTitles = new HashSet<>(customList.size() * 2);
+            for (HashMap<String, Object> item : customList) {
+                String title = extractTitleStatic(item);
+                String pk = getHymnPrimaryIdKey(category, title);
+                String cleanKey = normalizeCleanTitleKey(title);
+                if (!pk.isEmpty()) {
+                    preserveExistingPdfIfBlank(baseByPrimary.get(pk), item);
+                    coveredPrimary.add(pk);
+                }
+                if (!cleanKey.isEmpty()) coveredCleanTitles.add(cleanKey);
+                merged.add(item);
+            }
+            // Append any built-in hymns not already covered by the full pack
+            for (HashMap<String, Object> baseItem : baseList) {
+                String baseTitle = extractTitleStatic(baseItem);
+                String pk = getHymnPrimaryIdKey(category, baseTitle);
+                String cleanKey = normalizeCleanTitleKey(baseTitle);
+                if (!coveredPrimary.contains(pk) && !coveredCleanTitles.contains(cleanKey)) {
+                    merged.add(baseItem);
+                }
+            }
+        } else {
+            merged = new ArrayList<>(baseList.size() + customList.size());
+            Map<String, Integer> primaryIndexMap = new HashMap<>(baseList.size() * 2);
+            Map<String, Integer> exactIndexMap = new HashMap<>(baseList.size() * 2);
+
+            for (HashMap<String, Object> baseItem : baseList) {
+                String baseTitle = extractTitleStatic(baseItem);
+                String pk = getHymnPrimaryIdKey(category, baseTitle);
+                String exactKey = baseTitle.toLowerCase(Locale.ROOT);
+                int idx = merged.size();
+                if (!pk.isEmpty() && !primaryIndexMap.containsKey(pk)) {
+                    primaryIndexMap.put(pk, idx);
+                }
+                if (!exactKey.isEmpty() && !exactIndexMap.containsKey(exactKey)) {
+                    exactIndexMap.put(exactKey, idx);
+                }
+                merged.add(baseItem);
+            }
+
+            for (HashMap<String, Object> customItem : customList) {
+                String customTitle = extractTitleStatic(customItem);
+                String pk = getHymnPrimaryIdKey(category, customTitle);
+                String exactKey = customTitle.toLowerCase(Locale.ROOT);
+                Integer matchIndex = !pk.isEmpty() ? primaryIndexMap.get(pk) : null;
+                if (matchIndex == null && !exactKey.isEmpty()) {
+                    matchIndex = exactIndexMap.get(exactKey);
+                }
+                if (matchIndex != null) {
+                    HashMap<String, Object> existing = merged.get(matchIndex);
+                    preserveExistingPdfIfBlank(existing, customItem);
+                    merged.set(matchIndex, customItem);
+                } else {
+                    int idx = merged.size();
+                    if (!pk.isEmpty()) primaryIndexMap.put(pk, idx);
+                    if (!exactKey.isEmpty()) exactIndexMap.put(exactKey, idx);
+                    merged.add(customItem);
+                }
+            }
+        }
+        return merged;
+    }
+
     /**
      * Retrieves the merged hymnal list for a given category (built-in + imported).
      * When a full congregation pack is imported (e.g., 700+ SoC hymns or 50+ New hymns),
@@ -265,66 +457,7 @@ public class HymnRepository {
 
         ArrayList<HashMap<String, Object>> baseList = loadBaseHymns(category);
         ArrayList<HashMap<String, Object>> customList = loadCustomHymns(category);
-
-        ArrayList<HashMap<String, Object>> merged;
-
-        if (customList.size() >= baseList.size() && customList.size() >= 45) {
-            // Full hymnal pack imported (e.g., 738 SoC or 55 New): use customList order as authoritative base
-            merged = new ArrayList<>(customList.size() + 16);
-            Set<String> coveredCleanTitles = new HashSet<>(customList.size() * 2);
-            for (HashMap<String, Object> item : customList) {
-                merged.add(item);
-                String exactKey = getTitle(item).toLowerCase(Locale.ROOT);
-                String cleanKey = normalizeCleanTitleKey(getTitle(item));
-                if (!exactKey.isEmpty()) coveredCleanTitles.add(exactKey);
-                if (!cleanKey.isEmpty()) coveredCleanTitles.add(cleanKey);
-            }
-            // Append any built-in hymns not already present in the full pack
-            for (HashMap<String, Object> baseItem : baseList) {
-                String exactKey = getTitle(baseItem).toLowerCase(Locale.ROOT);
-                String cleanKey = normalizeCleanTitleKey(getTitle(baseItem));
-                if (!coveredCleanTitles.contains(exactKey) && !coveredCleanTitles.contains(cleanKey)) {
-                    merged.add(baseItem);
-                }
-            }
-        } else {
-            merged = new ArrayList<>(baseList.size() + customList.size());
-            Map<String, Integer> titleIndexMap = new HashMap<>(baseList.size() * 2);
-            Map<String, Integer> cleanTitleIndexMap = new HashMap<>(baseList.size() * 2);
-
-            for (HashMap<String, Object> baseItem : baseList) {
-                String exactKey = getTitle(baseItem).toLowerCase(Locale.ROOT);
-                String cleanKey = normalizeCleanTitleKey(getTitle(baseItem));
-                int idx = merged.size();
-                if (!exactKey.isEmpty()) titleIndexMap.put(exactKey, idx);
-                if (!cleanKey.isEmpty() && !cleanTitleIndexMap.containsKey(cleanKey)) {
-                    cleanTitleIndexMap.put(cleanKey, idx);
-                }
-                merged.add(baseItem);
-            }
-
-            for (HashMap<String, Object> customItem : customList) {
-                String exactKey = getTitle(customItem).toLowerCase(Locale.ROOT);
-                String cleanKey = normalizeCleanTitleKey(getTitle(customItem));
-                Integer matchIndex = !exactKey.isEmpty() ? titleIndexMap.get(exactKey) : null;
-                if (matchIndex == null && !cleanKey.isEmpty()) {
-                    matchIndex = cleanTitleIndexMap.get(cleanKey);
-                }
-                if (matchIndex != null) {
-                    HashMap<String, Object> existing = merged.get(matchIndex);
-                    Object customPdf = customItem.get("PDF_File");
-                    if ((customPdf == null || customPdf.toString().trim().isEmpty()) && existing.get("PDF_File") != null) {
-                        customItem.put("PDF_File", existing.get("PDF_File"));
-                    }
-                    merged.set(matchIndex, customItem);
-                } else {
-                    int idx = merged.size();
-                    if (!exactKey.isEmpty()) titleIndexMap.put(exactKey, idx);
-                    if (!cleanKey.isEmpty()) cleanTitleIndexMap.put(cleanKey, idx);
-                    merged.add(customItem);
-                }
-            }
-        }
+        ArrayList<HashMap<String, Object>> merged = mergeCategoryHymns(category, baseList, customList);
 
         if (CATEGORY_NEW.equals(category)) {
             merged.sort((a, b) -> getTitle(a).compareToIgnoreCase(getTitle(b)));
@@ -418,12 +551,16 @@ public class HymnRepository {
         return t != null ? t.toString().trim() : "";
     }
 
-    private int findMatchingHymnIndex(List<HashMap<String, Object>> list, String title) {
+    private int findMatchingHymnIndex(String category, List<HashMap<String, Object>> list, String title) {
         if (title == null || title.isEmpty()) return -1;
-        String cleanTitle = title.toLowerCase(Locale.ROOT).trim();
+        String targetPk = getHymnPrimaryIdKey(category, title);
+        String cleanExact = title.toLowerCase(Locale.ROOT).trim();
         for (int i = 0; i < list.size(); i++) {
-            String currentTitle = getTitle(list.get(i)).toLowerCase(Locale.ROOT).trim();
-            if (currentTitle.equals(cleanTitle)) {
+            String itemTitle = getTitle(list.get(i));
+            if (!targetPk.isEmpty() && targetPk.equals(getHymnPrimaryIdKey(category, itemTitle))) {
+                return i;
+            }
+            if (itemTitle.toLowerCase(Locale.ROOT).trim().equals(cleanExact)) {
                 return i;
             }
         }
@@ -542,7 +679,7 @@ public class HymnRepository {
 
         if (resolvedPdf.isEmpty()) {
             ArrayList<HashMap<String, Object>> merged = getHymns(category);
-            int mergedIdx = findMatchingHymnIndex(merged, trimmedTitle);
+            int mergedIdx = findMatchingHymnIndex(category, merged, trimmedTitle);
             if (mergedIdx >= 0) {
                 Object existingPdf = merged.get(mergedIdx).get("PDF_File");
                 if (existingPdf != null && !existingPdf.toString().trim().isEmpty()) {
@@ -557,7 +694,7 @@ public class HymnRepository {
         newItem.put("Lyrics", lyrics != null ? lyrics : "");
         newItem.put("PDF_File", resolvedPdf);
 
-        int index = findMatchingHymnIndex(customList, trimmedTitle);
+        int index = findMatchingHymnIndex(category, customList, trimmedTitle);
         if (index >= 0) {
             customList.set(index, newItem);
         } else {
@@ -801,7 +938,7 @@ public class HymnRepository {
 
         Map<String, ArrayList<HashMap<String, Object>>> toSave = new HashMap<>();
         Map<String, Map<String, Integer>> customTitleIndexByCat = new HashMap<>();
-        Map<String, Set<String>> baseTitleSets = new HashMap<>();
+        Map<String, Map<String, HashMap<String, Object>>> baseItemsByCat = new HashMap<>();
 
         for (HashMap<String, Object> hymn : incomingHymns) {
             Object catObj = hymn.containsKey("category") ? hymn.get("category") : hymn.get("Category");
@@ -814,58 +951,35 @@ public class HymnRepository {
                 Map<String, Integer> idxMap = new HashMap<>(existingCustom.size() * 2 + 16);
                 for (int i = 0; i < existingCustom.size(); i++) {
                     String t = getTitle(existingCustom.get(i));
-                    String exact = t.toLowerCase(Locale.ROOT);
-                    String clean = normalizeCleanTitleKey(t);
-                    if (!exact.isEmpty()) idxMap.put(exact, i);
-                    if (!clean.isEmpty() && !idxMap.containsKey(clean)) idxMap.put(clean, i);
+                    String pk = getHymnPrimaryIdKey(cat, t);
+                    String exact = t.isEmpty() ? "" : ("exact:" + t.toLowerCase(Locale.ROOT));
+                    if (!pk.isEmpty() && !idxMap.containsKey(pk)) idxMap.put(pk, i);
+                    if (!exact.isEmpty() && !idxMap.containsKey(exact)) idxMap.put(exact, i);
                 }
                 customTitleIndexByCat.put(cat, idxMap);
             }
-            if (!baseTitleSets.containsKey(cat)) {
-                Set<String> titles = new HashSet<>();
+            if (!baseItemsByCat.containsKey(cat)) {
+                Map<String, HashMap<String, Object>> baseMap = new HashMap<>();
                 for (HashMap<String, Object> baseItem : loadBaseHymns(cat)) {
                     String bt = getTitle(baseItem);
-                    String exact = bt.toLowerCase(Locale.ROOT);
-                    String clean = normalizeCleanTitleKey(bt);
-                    if (!exact.isEmpty()) titles.add(exact);
-                    if (!clean.isEmpty()) titles.add(clean);
+                    String pk = getHymnPrimaryIdKey(cat, bt);
+                    String exact = bt.isEmpty() ? "" : ("exact:" + bt.toLowerCase(Locale.ROOT));
+                    if (!pk.isEmpty() && !baseMap.containsKey(pk)) baseMap.put(pk, baseItem);
+                    if (!exact.isEmpty() && !baseMap.containsKey(exact)) baseMap.put(exact, baseItem);
                 }
-                baseTitleSets.put(cat, titles);
+                baseItemsByCat.put(cat, baseMap);
             }
 
             ArrayList<HashMap<String, Object>> targetList = toSave.get(cat);
             Map<String, Integer> customIdxMap = customTitleIndexByCat.get(cat);
-            Set<String> baseSet = baseTitleSets.get(cat);
+            Map<String, HashMap<String, Object>> baseMap = baseItemsByCat.get(cat);
 
             String title = getTitle(hymn);
-            String exactKey = title.toLowerCase(Locale.ROOT);
-            String cleanKey = normalizeCleanTitleKey(title);
-
-            Integer matchIndex = customIdxMap.get(exactKey);
-            if (matchIndex == null && !cleanKey.isEmpty()) {
-                matchIndex = customIdxMap.get(cleanKey);
-            }
-
-            boolean isUpdate = (matchIndex != null)
-                    || baseSet.contains(exactKey)
-                    || (!cleanKey.isEmpty() && baseSet.contains(cleanKey));
-
+            boolean isUpdate = applyIncomingHymn(cat, targetList, customIdxMap, baseMap, hymn);
             if (isUpdate) {
                 preview.updatedHymnsCount++;
-                if (matchIndex != null) {
-                    targetList.set(matchIndex, hymn);
-                } else {
-                    int newIdx = targetList.size();
-                    targetList.add(hymn);
-                    if (!exactKey.isEmpty()) customIdxMap.put(exactKey, newIdx);
-                    if (!cleanKey.isEmpty()) customIdxMap.put(cleanKey, newIdx);
-                }
             } else {
                 preview.newHymnsCount++;
-                int newIdx = targetList.size();
-                targetList.add(hymn);
-                if (!exactKey.isEmpty()) customIdxMap.put(exactKey, newIdx);
-                if (!cleanKey.isEmpty()) customIdxMap.put(cleanKey, newIdx);
             }
 
             String lyrics = hymn.containsKey("Lyrics") && hymn.get("Lyrics") != null ? hymn.get("Lyrics").toString().trim() : "";

@@ -5,6 +5,7 @@
     <exclude domain="database" path="bible_bilingual.db-journal" />
     <exclude domain="database" path="bible_bilingual.db-wal" />
     <exclude domain="database" path="bible_bilingual.db-shm" />
-    <!-- Exclude large imported score PDFs from cloud backup quota -->
+    <!-- Exclude large imported score PDFs and DB extraction state from cloud backup quota -->
     <exclude domain="file" path="scores_imported/" />
+    <exclude domain="sharedpref" path="bible_db_meta.xml" />
 </full-backup-content>

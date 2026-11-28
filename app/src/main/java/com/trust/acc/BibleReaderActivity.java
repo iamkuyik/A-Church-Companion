@@ -45,6 +45,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class BibleReaderActivity extends AppCompatActivity {
 
 	private static final String STATE_CHAPTER = "state_chapter_number";
+	private static final String STATE_SCROLL_INDEX = "state_scroll_index";
+	private static final String STATE_SCROLL_TOP = "state_scroll_top";
 
 	private BibleReaderBinding binding;
 	private double size = 16;
@@ -67,6 +69,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 	private int totalChaptersInBook = 50;
 	private String currentNameEfi = "GENESIS";
 	private String targetVerse = null;
+	private int pendingScrollIndex = -1;
+	private int pendingScrollTop = 0;
 	private final HashSet<String> bookmarkedVersesInChapter = new HashSet<>();
 	private int selectableItemBackgroundResId = 0;
 	private GestureDetector gestureDetector;
@@ -92,6 +96,13 @@ public class BibleReaderActivity extends AppCompatActivity {
 	protected void onSaveInstanceState(@NonNull Bundle outState) {
 		super.onSaveInstanceState(outState);
 		outState.putInt(STATE_CHAPTER, currentChapterNumber);
+		if (binding != null) {
+			int idx = binding.listview1.getFirstVisiblePosition();
+			View firstChild = binding.listview1.getChildAt(0);
+			int top = firstChild != null ? firstChild.getTop() - binding.listview1.getPaddingTop() : 0;
+			outState.putInt(STATE_SCROLL_INDEX, idx);
+			outState.putInt(STATE_SCROLL_TOP, top);
+		}
 	}
 
 	@Override
@@ -224,6 +235,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 		if (efiName != null && !efiName.isEmpty()) currentNameEfi = efiName;
 		if (savedInstanceState != null) {
 			currentChapterNumber = savedInstanceState.getInt(STATE_CHAPTER, 1);
+			pendingScrollIndex = savedInstanceState.getInt(STATE_SCROLL_INDEX, -1);
+			pendingScrollTop = savedInstanceState.getInt(STATE_SCROLL_TOP, 0);
 		} else {
 			if (tVerse != null && !tVerse.isEmpty()) targetVerse = tVerse;
 			if (cNum != null && !cNum.isEmpty()) {
@@ -811,12 +824,33 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 		chapterExecutor.execute(() -> {
 			try {
-				int targetBook = (int) Double.parseDouble(currentBookId);
+				final Context appCtx = getApplicationContext();
+				int targetBook = parseBookId();
 				final ArrayList<HashMap<String, Object>> tempMap =
-						AssetUtil.getChapterVerses(getApplicationContext(), targetBook, requestedChapter);
+						AssetUtil.getChapterVerses(appCtx, targetBook, requestedChapter);
+				final String resolvedSingleId = BibleVersion.getById(appCtx, activeVersionId).id;
+				final String resolvedPrimaryId = BibleVersion.getById(appCtx, parallelPrimaryId).id;
+				String resolvedSecId = BibleVersion.getById(appCtx, parallelSecondaryId).id;
+				if (resolvedPrimaryId.equalsIgnoreCase(resolvedSecId)) {
+					for (BibleVersion v : BibleVersion.getSupportedVersions(appCtx)) {
+						if (!v.id.equalsIgnoreCase(resolvedPrimaryId)) {
+							resolvedSecId = v.id;
+							break;
+						}
+					}
+				}
+				final String finalSecondaryId = resolvedSecId;
 
 				runOnUiThread(() -> {
 					if (isFinishing() || isDestroyed() || seq != loadSequence.get()) return;
+					if (!resolvedSingleId.equals(activeVersionId)
+							|| !resolvedPrimaryId.equals(parallelPrimaryId)
+							|| !finalSecondaryId.equals(parallelSecondaryId)) {
+						activeVersionId = resolvedSingleId;
+						parallelPrimaryId = resolvedPrimaryId;
+						parallelSecondaryId = finalSecondaryId;
+						saveReadingPreferences();
+					}
 					if (!tempMap.isEmpty()) {
 						currentChapterNumber = requestedChapter;
 						reloadBookmarkedVerses();
@@ -848,7 +882,19 @@ public class BibleReaderActivity extends AppCompatActivity {
 								binding.listview1.setSelection(0);
 							}
 							targetVerse = null;
+							pendingScrollIndex = -1;
+						} else if (pendingScrollIndex >= 0 && pendingScrollIndex < listmap.size()) {
+							final int restoreIdx = pendingScrollIndex;
+							final int restoreTop = pendingScrollTop;
+							pendingScrollIndex = -1;
+							pendingScrollTop = 0;
+							binding.listview1.post(() -> {
+								if (!isFinishing() && !isDestroyed()) {
+									binding.listview1.setSelectionFromTop(restoreIdx, restoreTop);
+								}
+							});
 						} else {
+							pendingScrollIndex = -1;
 							binding.listview1.setSelection(0);
 						}
 					} else {

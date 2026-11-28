@@ -55,14 +55,64 @@ jobs:
           python3 tools/verify_features.py
           ./gradlew testDebugUnitTest --no-daemon --stacktrace
 
+      - name: Configure Release Signing Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          IS_TAG=false
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            IS_TAG=true
+          fi
+          MISSING=()
+          [ -z "${KEYSTORE_BASE64:-}" ] && MISSING+=("KEYSTORE_BASE64")
+          [ -z "${STORE_PASSWORD:-}" ] && MISSING+=("STORE_PASSWORD")
+          [ -z "${KEY_ALIAS:-}" ] && MISSING+=("KEY_ALIAS")
+          [ -z "${KEY_PASSWORD:-}" ] && MISSING+=("KEY_PASSWORD")
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            if [ "$IS_TAG" = true ]; then
+              echo "ERROR: Refusing to build release tag ${GITHUB_REF_NAME} — missing signing secret(s): ${MISSING[*]}"
+              exit 1
+            fi
+            echo "Signing secrets not fully present (${MISSING[*]}); non-tag build will use debug signing fallback."
+          else
+            KEYSTORE_PATH="${RUNNER_TEMP}/acc-open-release.jks"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$KEYSTORE_PATH"
+            if [ ! -s "$KEYSTORE_PATH" ]; then
+              echo "ERROR: Decoded KEYSTORE_BASE64 produced an empty keystore file."
+              exit 1
+            fi
+            KEYSTORE_PATH="$KEYSTORE_PATH" python3 - <<'PY'
+          import os
+          def esc(v: str) -> str:
+              return v.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+          with open("keystore.properties", "w", encoding="utf-8") as fh:
+              fh.write(f"storeFile={esc(os.environ['KEYSTORE_PATH'])}\n")
+              fh.write(f"storePassword={esc(os.environ['STORE_PASSWORD'])}\n")
+              fh.write(f"keyAlias={esc(os.environ['KEY_ALIAS'])}\n")
+              fh.write(f"keyPassword={esc(os.environ['KEY_PASSWORD'])}\n")
+          PY
+            echo "Configured release signing keystore for CI build."
+          fi
+
       - name: Build Signed Release & Debug APKs
         run: |
           APP_VER=$(grep -E 'versionName[[:space:]]+"[^"]+"' app/build.gradle | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
-          ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace
+          SIGN_ARGS=()
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            SIGN_ARGS+=("-PrequireReleaseSigning=true")
+          fi
+          ./gradlew assembleRelease assembleDebug "${SIGN_ARGS[@]}" --no-daemon --stacktrace
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/ACC-Open-v${APP_VER}-release.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "dist/ACC-Open-v${APP_VER}-debug.apk"
           ls -lh dist/
+
+      - name: Clean Up Ephemeral Keystore Files
+        if: always()
+        run: rm -f keystore.properties "${RUNNER_TEMP}/acc-open-release.jks"
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4

@@ -390,13 +390,14 @@ public final class AssetUtil {
             boolean hasRsv = cols != null && cols.contains("rsv");
             boolean hasNiv = cols != null && cols.contains("niv");
 
-            String sql = (hasRsv && hasNiv)
-                    ? "SELECT verse, efi, kjv, bbe, rsv, niv FROM verses WHERE book = ? AND chapter = ? ORDER BY verse ASC"
-                    : "SELECT verse, efi, kjv, bbe FROM verses WHERE book = ? AND chapter = ? ORDER BY verse ASC";
+            StringBuilder selectCols = new StringBuilder("SELECT verse, efi, kjv, bbe");
+            if (hasRsv) selectCols.append(", rsv");
+            if (hasNiv) selectCols.append(", niv");
+            selectCols.append(" FROM verses WHERE book = ? AND chapter = ? ORDER BY verse ASC");
 
             ArrayList<HashMap<String, Object>> verses = new ArrayList<>();
             try (Cursor cursor = db.rawQuery(
-                    sql,
+                    selectCols.toString(),
                     new String[]{String.valueOf(targetBook), String.valueOf(targetChapter)})) {
                 while (cursor.moveToNext()) {
                     HashMap<String, Object> vMap = new HashMap<>(8);
@@ -409,10 +410,14 @@ public final class AssetUtil {
                     vMap.put("efi", efi);
                     vMap.put("kjv", kjv);
                     vMap.put("bbe", bbe);
-                    if (hasRsv && hasNiv) {
-                        String rsv = cleanVerseText(cursor.isNull(4) ? "" : cursor.getString(4));
-                        String niv = cleanVerseText(cursor.isNull(5) ? "" : cursor.getString(5));
+                    int colIdx = 4;
+                    if (hasRsv) {
+                        String rsv = cleanVerseText(cursor.isNull(colIdx) ? "" : cursor.getString(colIdx));
                         vMap.put("rsv", rsv);
+                        colIdx++;
+                    }
+                    if (hasNiv) {
+                        String niv = cleanVerseText(cursor.isNull(colIdx) ? "" : cursor.getString(colIdx));
                         vMap.put("niv", niv);
                     }
                     vMap.put("en", kjv);
