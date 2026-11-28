@@ -33,9 +33,10 @@ public final class AssetUtil {
     private static final String KEY_EXTRACTED_DB_VERSION = "extracted_db_version";
     private static final String KEY_IMPORTED_BIBLE_PACK = "imported_bible_pack";
     /** Increment whenever bundled bible_bilingual.db content/schema is updated in assets. */
-    private static final int CURRENT_BIBLE_DB_VERSION = 3;
+    private static final int CURRENT_BIBLE_DB_VERSION = 4;
 
     private static final Pattern BRACKET_FOOTNOTE_PATTERN = Pattern.compile("\\s*\\[\\d+\\]|\\s*\\[\\]");
+    private static final Pattern LEGACY_MERGED_TAG_PATTERN = Pattern.compile("\\[\\s*\\([^)]+\\s+\\d+:\\d+\\)\\s*([^\\]]*?)\\s*\\]");
     private static final Pattern BBE_MARKER_PATTERN = Pattern.compile("\\\\\\d+:\\d+\\\\\\s*");
     private static final Pattern SPACE_BEFORE_PUNCT_PATTERN = Pattern.compile("\\s+([,.;:?!\\u201d\\u2019)])");
     private static final Pattern MULTI_SPACE_VERSE_PATTERN = Pattern.compile("  +");
@@ -127,6 +128,7 @@ public final class AssetUtil {
                         map.put("_norm_en_n", normEn.replace("ng", "n"));
                         map.put("_norm_efi", normEfi);
                         map.put("_norm_efi_n", normEfi.replace("ng", "n"));
+                        map.put("_norm_aliases", getBookSearchAliases(id));
 
                         list.add(map);
                     }
@@ -135,6 +137,15 @@ public final class AssetUtil {
             }
         }
         return new ArrayList<>(cachedBibleBooks);
+    }
+
+    static String getBookSearchAliases(int bookId) {
+        if (bookId == 230) {
+            return "psalm | psalms";
+        } else if (bookId == 260) {
+            return "song of solomon | song of songs | canticles";
+        }
+        return "";
     }
 
     /**
@@ -340,12 +351,16 @@ public final class AssetUtil {
      */
     public static String cleanVerseText(String raw) {
         if (raw == null || raw.isEmpty()) return "";
-        if (raw.indexOf('[') < 0 && raw.indexOf('\\') < 0 && raw.indexOf('`') < 0) return raw;
+        if (raw.indexOf('[') < 0 && raw.indexOf('\\') < 0 && raw.indexOf('`') < 0 && !raw.contains("  ")) {
+            return raw;
+        }
         String cleaned = raw.replace('`', '\'');
         if (cleaned.indexOf('\\') >= 0) {
             cleaned = BBE_MARKER_PATTERN.matcher(cleaned).replaceAll("");
+            cleaned = cleaned.replace("\\", "");
         }
         if (cleaned.indexOf('[') >= 0) {
+            cleaned = LEGACY_MERGED_TAG_PATTERN.matcher(cleaned).replaceAll("$1");
             cleaned = BRACKET_FOOTNOTE_PATTERN.matcher(cleaned).replaceAll("");
         }
         cleaned = SPACE_BEFORE_PUNCT_PATTERN.matcher(cleaned).replaceAll("$1");

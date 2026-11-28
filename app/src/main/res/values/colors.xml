@@ -6,7 +6,6 @@
 	<color name="colorAccent">#9A722C</color>
 	<color name="colorOnAccent">#FFFFFF</color>
 	<color name="colorAntiqueGold">#9A722C</color>
-	<color name="colorGoldBright">#C69A32</color>
 
 	<!-- Surfaces: Sacred Hymnal Parchment -->
 	<color name="colorBackground">#FAF6EE</color>
@@ -30,7 +29,6 @@
 	<!-- Restrained Badges & Inputs -->
 	<color name="colorSearchBg">#F4EFE4</color>
 	<color name="colorBadgeBg">#EFE8DA</color>
-	<color name="colorBadgeText">#9A722C</color>
 	<color name="colorSubtleGoldStroke">#559A722C</color>
 	<color name="colorVerseHighlightBg">#FDE68A</color>
 	<color name="colorVerseHighlightStroke">#D97706</color>

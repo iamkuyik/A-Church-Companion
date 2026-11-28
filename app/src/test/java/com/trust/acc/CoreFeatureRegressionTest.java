@@ -115,7 +115,38 @@ public class CoreFeatureRegressionTest {
     public void assetUtil_cleanVerseTextStripsFootnotesMarkersAndBackticks() {
         assertEquals("In the beginning, God created.", AssetUtil.cleanVerseText("In the beginning [1] , God created []."));
         assertEquals("And he said, 'Peace be with you.'", AssetUtil.cleanVerseText("\\1:2\\ And he said, `Peace be with you.'"));
+        assertEquals("Give one another a holy kiss.", AssetUtil.cleanVerseText("Give one another a holy kiss.\\"));
+        assertEquals("My cup overflows. Surely goodness shall follow me.",
+                AssetUtil.cleanVerseText("My cup overflows. [ (Psalms 23:7) Surely goodness shall follow me. ]"));
+        assertEquals("Single spaced verse.", AssetUtil.cleanVerseText("Single   spaced  verse."));
         assertEquals("Plain verse unchanged.", AssetUtil.cleanVerseText("Plain verse unchanged."));
         assertEquals("", AssetUtil.cleanVerseText(null));
+    }
+
+    @Test
+    public void bibleBooksSearch_matchesCanonicalNamesAndLegacyAliasesWithoutBreakingBookmarks() {
+        HashMap<String, Object> psalms = new HashMap<>();
+        psalms.put("_norm_en", EfikHymnsActivity.normalizeEfik("Psalms"));
+        psalms.put("_norm_en_n", EfikHymnsActivity.normalizeEfik("Psalms").replace("ng", "n"));
+        psalms.put("_norm_efi", EfikHymnsActivity.normalizeEfik("ŊWED MME PSALM"));
+        psalms.put("_norm_efi_n", EfikHymnsActivity.normalizeEfik("ŊWED MME PSALM").replace("ng", "n"));
+        psalms.put("_norm_aliases", AssetUtil.getBookSearchAliases(230));
+
+        assertTrue(BibleBooksActivity.matchesBookSearch(psalms, "psalms", "psalms"));
+        assertTrue(BibleBooksActivity.matchesBookSearch(psalms, "psalm", "psalm"));
+
+        HashMap<String, Object> songOfSolomon = new HashMap<>();
+        songOfSolomon.put("_norm_en", EfikHymnsActivity.normalizeEfik("Song of Solomon"));
+        songOfSolomon.put("_norm_en_n", EfikHymnsActivity.normalizeEfik("Song of Solomon").replace("ng", "n"));
+        songOfSolomon.put("_norm_efi", EfikHymnsActivity.normalizeEfik("IKWƆ SOLOMON"));
+        songOfSolomon.put("_norm_efi_n", EfikHymnsActivity.normalizeEfik("IKWƆ SOLOMON").replace("ng", "n"));
+        songOfSolomon.put("_norm_aliases", AssetUtil.getBookSearchAliases(260));
+
+        assertTrue(BibleBooksActivity.matchesBookSearch(songOfSolomon, "song of solomon", "song of solomon"));
+        assertTrue(BibleBooksActivity.matchesBookSearch(songOfSolomon, "song of songs", "son of sons"));
+
+        // Numeric book_id bookmark keys remain completely unaffected by canonical display name updates
+        assertEquals("bible_verse_230_23_1", SavedManager.getVerseBookmarkId("230", 23, "1"));
+        assertEquals("bible_verse_260_2_1", SavedManager.getVerseBookmarkId("260", 2, "1"));
     }
 }

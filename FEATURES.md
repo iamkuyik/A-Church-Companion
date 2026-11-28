@@ -20,7 +20,7 @@ This file is the source of truth for user-facing behaviors in A Church Companion
 - **`BibleBooksActivity`**:
   - Sticky Old Testament (`tabOt`, `id < 470`) and New Testament (`tabNt`, `id >= 470`) pill tabs with saved instance state (`STATE_TESTAMENT`) and preserved per-testament scroll positions.
   - Horizontal swipe (`GestureDetector` + `dispatchTouchEvent` with `ACTION_CANCEL`) to switch between Old Testament (swipe left → NT) and New Testament (swipe right → OT) when search is empty (ignores touches starting inside `etSearch`).
-  - Live search (`etSearch`) across **both** Old and New Testaments (English + Efik with diacritic and `ng`/`n` normalization), with 1-tap Clear Search (`✕`) and empty-search state (`layoutEmpty` + `btnClearEmpty`).
+  - Live search (`etSearch`) across **both** Old and New Testaments (English + Efik with diacritic and `ng`/`n` normalization, plus aliases for `Psalms`/`Psalm` and `Song of Solomon`/`Song of Songs`), with 1-tap Clear Search (`✕`) and empty-search state (`layoutEmpty` + `btnClearEmpty`).
   - Fast scroll enabled on book list; tapping a book opens `BibleChaptersActivity`.
 - **`BibleChaptersActivity`**:
   - Full-width chapter grid for the selected book; tapping a chapter opens `BibleReaderActivity`.

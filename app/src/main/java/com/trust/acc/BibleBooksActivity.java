@@ -224,6 +224,20 @@ public class BibleBooksActivity extends AppCompatActivity {
 		return null;
 	}
 
+	static boolean matchesBookSearch(HashMap<String, Object> item, String query, String queryWithN) {
+		if (item == null || query == null || query.isEmpty()) return false;
+		String normEn = item.get("_norm_en") != null ? item.get("_norm_en").toString() : "";
+		String normEnN = item.get("_norm_en_n") != null ? item.get("_norm_en_n").toString() : "";
+		String normEfi = item.get("_norm_efi") != null ? item.get("_norm_efi").toString() : "";
+		String normEfiN = item.get("_norm_efi_n") != null ? item.get("_norm_efi_n").toString() : "";
+		String aliases = item.get("_norm_aliases") != null ? item.get("_norm_aliases").toString() : "";
+		return normEn.contains(query)
+				|| (!queryWithN.isEmpty() && normEnN.contains(queryWithN))
+				|| normEfi.contains(query)
+				|| (!queryWithN.isEmpty() && normEfiN.contains(queryWithN))
+				|| aliases.contains(query);
+	}
+
 	private void updateTabs() {
 		if ("ot".equals(currentTestament)) {
 			binding.tabOt.setBackgroundResource(R.drawable.bg_circle_accent);
@@ -255,13 +269,7 @@ public class BibleBooksActivity extends AppCompatActivity {
 				}
 			} else {
 				// Search across both Old and New Testaments whenever a search query is typed
-				String normEn = item.get("_norm_en") != null ? item.get("_norm_en").toString() : "";
-				String normEnN = item.get("_norm_en_n") != null ? item.get("_norm_en_n").toString() : "";
-				String normEfi = item.get("_norm_efi") != null ? item.get("_norm_efi").toString() : "";
-				String normEfiN = item.get("_norm_efi_n") != null ? item.get("_norm_efi_n").toString() : "";
-
-				if (normEn.contains(query) || normEnN.contains(queryWithN)
-						|| normEfi.contains(query) || normEfiN.contains(queryWithN)) {
+				if (matchesBookSearch(item, query, queryWithN)) {
 					books_list.add(item);
 				}
 			}

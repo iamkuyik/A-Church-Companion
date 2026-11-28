@@ -6,7 +6,6 @@
 	<color name="colorAccent">#D4AF37</color>
 	<color name="colorOnAccent">#0A0E17</color>
 	<color name="colorAntiqueGold">#D4AF37</color>
-	<color name="colorGoldBright">#F3E5AB</color>
 
 	<!-- Surfaces: Midnight Sanctuary (Deep Obsidian Dominant, Subtle Slate-Blue Secondary) -->
 	<color name="colorBackground">#0A0E17</color>
@@ -30,7 +29,6 @@
 	<!-- Restrained Badges & Inputs -->
 	<color name="colorSearchBg">#121928</color>
 	<color name="colorBadgeBg">#182236</color>
-	<color name="colorBadgeText">#D4AF37</color>
 	<color name="colorSubtleGoldStroke">#4DD4AF37</color>
 	<color name="colorVerseHighlightBg">#3B2F0B</color>
 	<color name="colorVerseHighlightStroke">#D4AF37</color>

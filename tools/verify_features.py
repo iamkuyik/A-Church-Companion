@@ -234,6 +234,60 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
                 errors.append(f"{rel}: missing '{token}' ({description})")
 
 
+def check_assets_and_release_packs(errors: list[str]) -> None:
+    import hashlib
+    import json
+    import zipfile
+
+    assets_dir = ROOT / "app" / "src" / "main" / "assets"
+    idx_path = assets_dir / "bible_index.json"
+    if idx_path.is_file():
+        books = {b["id"]: b for b in json.loads(read_text(idx_path)).get("books", [])}
+        if books.get(230, {}).get("name_en") != "Psalms":
+            errors.append("bible_index.json: book 230 canonical name_en must be 'Psalms'")
+        if books.get(260, {}).get("name_en") != "Song of Solomon":
+            errors.append("bible_index.json: book 260 canonical name_en must be 'Song of Solomon'")
+        if books.get(610, {}).get("name_efi") != "1 ŊWED TIMOTHY":
+            errors.append("bible_index.json: book 610 name_efi must be '1 ŊWED TIMOTHY'")
+
+    hb_pack = ROOT / "releases" / "acc_hymns_and_bibles.acc"
+    if hb_pack.is_file():
+        db_asset = assets_dir / "bible_bilingual.db"
+        soc_asset = json.loads(read_text(assets_dir / "soc_hymns.json"))
+        new_asset = json.loads(read_text(assets_dir / "new_hymns.json"))
+        with zipfile.ZipFile(hb_pack, "r") as zf:
+            pack_db_sha = hashlib.sha256(zf.read("bible_bilingual.db")).hexdigest()
+            asset_db_sha = hashlib.sha256(db_asset.read_bytes()).hexdigest()
+            if pack_db_sha != asset_db_sha:
+                errors.append(
+                    "releases/acc_hymns_and_bibles.acc: embedded bible_bilingual.db is stale vs assets/bible_bilingual.db"
+                )
+            manifest = json.loads(zf.read("hymns.json").decode("utf-8"))
+            pack_soc = [{k: v for k, v in h.items() if k != "category"} for h in manifest.get("soc", [])]
+            pack_new = [{k: v for k, v in h.items() if k != "category"} for h in manifest.get("new", [])]
+            if pack_soc != soc_asset:
+                errors.append(
+                    "releases/acc_hymns_and_bibles.acc: embedded soc hymns are stale vs assets/soc_hymns.json"
+                )
+            if pack_new != new_asset:
+                errors.append(
+                    "releases/acc_hymns_and_bibles.acc: embedded new hymns are stale vs assets/new_hymns.json"
+                )
+
+    scores_pack = ROOT / "releases" / "acc_musical_scores.acc"
+    if scores_pack.is_file():
+        new_with_pdf = [
+            h for h in json.loads(read_text(assets_dir / "new_hymns.json")) if str(h.get("PDF_File", "")).strip()
+        ]
+        with zipfile.ZipFile(scores_pack, "r") as zf:
+            manifest = json.loads(zf.read("hymns.json").decode("utf-8"))
+            pack_new = [{k: v for k, v in h.items() if k != "category"} for h in manifest.get("new", [])]
+            if pack_new != new_with_pdf:
+                errors.append(
+                    "releases/acc_musical_scores.acc: embedded new hymns are stale vs assets/new_hymns.json"
+                )
+
+
 def main() -> int:
     errors: list[str] = []
     for doc in ("AGENTS.md", "FEATURES.md"):
@@ -243,6 +297,7 @@ def main() -> int:
     activities = check_manifest(errors)
     check_gradle_version(errors)
     check_required_patterns(errors, activities)
+    check_assets_and_release_packs(errors)
 
     if errors:
         print("FEATURE GUARD FAILED — potential regressions detected:", file=sys.stderr)
