@@ -33,9 +33,10 @@ public final class AssetUtil {
     private static final String KEY_EXTRACTED_DB_VERSION = "extracted_db_version";
     private static final String KEY_IMPORTED_BIBLE_PACK = "imported_bible_pack";
     /** Increment whenever bundled bible_bilingual.db content/schema is updated in assets. */
-    private static final int CURRENT_BIBLE_DB_VERSION = 3;
+    private static final int CURRENT_BIBLE_DB_VERSION = 4;
 
     private static final Pattern BRACKET_FOOTNOTE_PATTERN = Pattern.compile("\\s*\\[\\d+\\]|\\s*\\[\\]");
+    private static final Pattern LEGACY_MERGED_TAG_PATTERN = Pattern.compile("\\[\\s*\\([^)]+\\s+\\d+:\\d+\\)\\s*([^\\]]*?)\\s*\\]");
     private static final Pattern BBE_MARKER_PATTERN = Pattern.compile("\\\\\\d+:\\d+\\\\\\s*");
     private static final Pattern SPACE_BEFORE_PUNCT_PATTERN = Pattern.compile("\\s+([,.;:?!\\u201d\\u2019)])");
     private static final Pattern MULTI_SPACE_VERSE_PATTERN = Pattern.compile("  +");
@@ -49,7 +50,8 @@ public final class AssetUtil {
     private AssetUtil() {}
 
     /**
-     * Warms the bible_index.json cache asynchronously on startup without blocking the UI thread.
+     * Warms the bible_index.json cache and extracts/opens the SQLite Bible database
+     * asynchronously on startup without blocking the UI thread.
      */
     public static void preloadAsync(Context context) {
         if (context == null) return;
@@ -58,6 +60,13 @@ public final class AssetUtil {
             try {
                 getCachedBibleBooks(appContext);
             } catch (Exception ignored) {}
+            DB_LOCK.writeLock().lock();
+            try {
+                ensureBibleDatabaseLocked(appContext);
+            } catch (Exception ignored) {
+            } finally {
+                DB_LOCK.writeLock().unlock();
+            }
         });
     }
 
@@ -127,6 +136,7 @@ public final class AssetUtil {
                         map.put("_norm_en_n", normEn.replace("ng", "n"));
                         map.put("_norm_efi", normEfi);
                         map.put("_norm_efi_n", normEfi.replace("ng", "n"));
+                        map.put("_norm_aliases", getBookSearchAliases(id));
 
                         list.add(map);
                     }
@@ -135,6 +145,15 @@ public final class AssetUtil {
             }
         }
         return new ArrayList<>(cachedBibleBooks);
+    }
+
+    static String getBookSearchAliases(int bookId) {
+        if (bookId == 230) {
+            return "psalm | psalms";
+        } else if (bookId == 260) {
+            return "song of solomon | song of songs | canticles";
+        }
+        return "";
     }
 
     /**
@@ -340,12 +359,16 @@ public final class AssetUtil {
      */
     public static String cleanVerseText(String raw) {
         if (raw == null || raw.isEmpty()) return "";
-        if (raw.indexOf('[') < 0 && raw.indexOf('\\') < 0 && raw.indexOf('`') < 0) return raw;
+        if (raw.indexOf('[') < 0 && raw.indexOf('\\') < 0 && raw.indexOf('`') < 0 && !raw.contains("  ")) {
+            return raw;
+        }
         String cleaned = raw.replace('`', '\'');
         if (cleaned.indexOf('\\') >= 0) {
             cleaned = BBE_MARKER_PATTERN.matcher(cleaned).replaceAll("");
+            cleaned = cleaned.replace("\\", "");
         }
         if (cleaned.indexOf('[') >= 0) {
+            cleaned = LEGACY_MERGED_TAG_PATTERN.matcher(cleaned).replaceAll("$1");
             cleaned = BRACKET_FOOTNOTE_PATTERN.matcher(cleaned).replaceAll("");
         }
         cleaned = SPACE_BEFORE_PUNCT_PATTERN.matcher(cleaned).replaceAll("$1");
@@ -375,13 +398,14 @@ public final class AssetUtil {
             boolean hasRsv = cols != null && cols.contains("rsv");
             boolean hasNiv = cols != null && cols.contains("niv");
 
-            String sql = (hasRsv && hasNiv)
-                    ? "SELECT verse, efi, kjv, bbe, rsv, niv FROM verses WHERE book = ? AND chapter = ? ORDER BY verse ASC"
-                    : "SELECT verse, efi, kjv, bbe FROM verses WHERE book = ? AND chapter = ? ORDER BY verse ASC";
+            StringBuilder selectCols = new StringBuilder("SELECT verse, efi, kjv, bbe");
+            if (hasRsv) selectCols.append(", rsv");
+            if (hasNiv) selectCols.append(", niv");
+            selectCols.append(" FROM verses WHERE book = ? AND chapter = ? ORDER BY verse ASC");
 
             ArrayList<HashMap<String, Object>> verses = new ArrayList<>();
             try (Cursor cursor = db.rawQuery(
-                    sql,
+                    selectCols.toString(),
                     new String[]{String.valueOf(targetBook), String.valueOf(targetChapter)})) {
                 while (cursor.moveToNext()) {
                     HashMap<String, Object> vMap = new HashMap<>(8);
@@ -394,10 +418,14 @@ public final class AssetUtil {
                     vMap.put("efi", efi);
                     vMap.put("kjv", kjv);
                     vMap.put("bbe", bbe);
-                    if (hasRsv && hasNiv) {
-                        String rsv = cleanVerseText(cursor.isNull(4) ? "" : cursor.getString(4));
-                        String niv = cleanVerseText(cursor.isNull(5) ? "" : cursor.getString(5));
+                    int colIdx = 4;
+                    if (hasRsv) {
+                        String rsv = cleanVerseText(cursor.isNull(colIdx) ? "" : cursor.getString(colIdx));
                         vMap.put("rsv", rsv);
+                        colIdx++;
+                    }
+                    if (hasNiv) {
+                        String niv = cleanVerseText(cursor.isNull(colIdx) ? "" : cursor.getString(colIdx));
                         vMap.put("niv", niv);
                     }
                     vMap.put("en", kjv);

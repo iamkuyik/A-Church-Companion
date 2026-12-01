@@ -43,17 +43,12 @@ public class NewHymnsActivity extends AppCompatActivity {
 	private ArrayList<HashMap<String, Object>> masterListMap = new ArrayList<>();
 	private Listview1Adapter listAdapter;
 	private AlertDialog activeProgressDialog;
+	private AlertDialog activePreviewDialog;
 
 	private final Handler searchHandler = new Handler(Looper.getMainLooper());
 	private Runnable pendingSearch;
 
-	private static final String[] HYMN_MIME_TYPES = new String[]{
-			"application/json",
-			"text/json",
-			"application/octet-stream",
-			"application/zip",
-			"application/x-zip-compressed"
-	};
+	private static final String[] ALL_DOCUMENT_MIME_TYPES = new String[]{"*/*"};
 
 	private final ActivityResultLauncher<String[]> filePickerLauncher =
 			registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
@@ -69,7 +64,6 @@ public class NewHymnsActivity extends AppCompatActivity {
 		setContentView(binding.getRoot());
 		SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
 		initialize();
-		loadHymnsAsync();
 
 		// Only handle incoming file intent on fresh launch, not on theme/config recreation
 		if (savedInstanceState == null) {
@@ -90,6 +84,7 @@ public class NewHymnsActivity extends AppCompatActivity {
 			searchHandler.removeCallbacks(pendingSearch);
 		}
 		dismissProgressDialog();
+		dismissPreviewDialog();
 		super.onDestroy();
 	}
 
@@ -107,6 +102,15 @@ public class NewHymnsActivity extends AppCompatActivity {
 			} catch (Exception ignored) {}
 		}
 		activeProgressDialog = null;
+	}
+
+	private void dismissPreviewDialog() {
+		if (activePreviewDialog != null && activePreviewDialog.isShowing()) {
+			try {
+				activePreviewDialog.dismiss();
+			} catch (Exception ignored) {}
+		}
+		activePreviewDialog = null;
 	}
 
 	private void handleIncomingIntent(Intent intent) {
@@ -212,16 +216,13 @@ public class NewHymnsActivity extends AppCompatActivity {
 	private void showAddOrImportDialog() {
 		String[] options = new String[]{
 				"Import Hymn / Score Pack (.acc / .json)",
-				"Download Musical Scores Pack (GitHub)",
 				"Create New Hymn Manually"
 		};
 		new AlertDialog.Builder(this)
 				.setTitle("Add or Import Hymns")
 				.setItems(options, (dialog, which) -> {
 					if (which == 0) {
-						filePickerLauncher.launch(HYMN_MIME_TYPES);
-					} else if (which == 1) {
-						showDownloadScoresPackDialog();
+						filePickerLauncher.launch(ALL_DOCUMENT_MIME_TYPES);
 					} else {
 						showManualHymnCreateDialog();
 					}
@@ -230,41 +231,12 @@ public class NewHymnsActivity extends AppCompatActivity {
 				.show();
 	}
 
-	private void showDownloadScoresPackDialog() {
-		int installed = HymnRepository.getInstance(this).getImportedScoresCount();
-		String status = installed > 0
-				? ("Currently installed on this device: " + installed + " musical score(s).\n\n")
-				: "No musical score pack is installed yet.\n\n";
-		new AlertDialog.Builder(this)
-				.setTitle("Hymn, Bible & Score Packs")
-				.setMessage(status
-						+ "Two independent .acc packs are supported (install either or both in any order):\n"
-						+ "• acc_hymns_and_bibles.acc — Full hymnals & 5-translation Holy Bible (~6 MB)\n"
-						+ "• acc_musical_scores.acc — 48 zoomable PDF musical scores (~32 MB)\n\n"
-						+ "Download from Releases or import a pack shared by your congregation.")
-				.setPositiveButton("Open Releases Page", (d, w) -> {
-					try {
-						Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SCORES_PACK_URL));
-						startActivity(browserIntent);
-					} catch (Exception e) {
-						Toast.makeText(this, "Could not open browser: " + e.getMessage(), Toast.LENGTH_LONG).show();
-					}
-				})
-				.setNeutralButton("Import Downloaded File", (d, w) -> filePickerLauncher.launch(HYMN_MIME_TYPES))
-				.setNegativeButton("Close", null)
-				.show();
-	}
-
 	private void showOptionsMenu(View anchor) {
 		PopupMenu popup = new PopupMenu(this, anchor);
-		popup.getMenu().add(0, 1, 0, "Download Musical Scores Pack");
 		popup.getMenu().add(0, 2, 1, "Export Hymns Pack (.acc)");
 		popup.getMenu().add(0, 3, 2, "Reset Custom Hymns");
 		popup.setOnMenuItemClickListener(item -> {
-			if (item.getItemId() == 1) {
-				showDownloadScoresPackDialog();
-				return true;
-			} else if (item.getItemId() == 2) {
+			if (item.getItemId() == 2) {
 				showExportCategoryDialog();
 				return true;
 			} else if (item.getItemId() == 3) {
@@ -422,12 +394,17 @@ public class NewHymnsActivity extends AppCompatActivity {
 		});
 
 		dialog.setOnDismissListener(d -> {
+			if (activePreviewDialog == dialog) {
+				activePreviewDialog = null;
+			}
 			if (!confirmed[0]) {
 				AccApplication.ioExecutor().execute(() ->
 						HymnRepository.getInstance(getApplicationContext()).cleanupStaging(preview));
 			}
 		});
 
+		dismissPreviewDialog();
+		activePreviewDialog = dialog;
 		dialog.show();
 	}
 

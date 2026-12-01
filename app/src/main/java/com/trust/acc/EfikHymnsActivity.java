@@ -129,7 +129,6 @@ public class EfikHymnsActivity extends AppCompatActivity {
 		adapter = new Listview1Adapter(listmap);
 		binding.listview1.setAdapter(adapter);
 		binding.listview1.setFastScrollEnabled(true);
-		loadHymnsAsync();
 	}
 
 	private void loadHymnsAsync() {
@@ -229,6 +228,36 @@ public class EfikHymnsActivity extends AppCompatActivity {
 
 	public static String normalizeEfik(String input) {
 		if (input == null || input.isEmpty()) return "";
+		final int len = input.length();
+		boolean allAscii = true;
+		boolean needsAsciiChange = false;
+		for (int i = 0; i < len; i++) {
+			char c = input.charAt(i);
+			if (c >= 0x80) {
+				allAscii = false;
+				break;
+			}
+			if ((c >= 'A' && c <= 'Z') || c == '`') {
+				needsAsciiChange = true;
+			}
+		}
+		if (allAscii) {
+			if (!needsAsciiChange) {
+				return input;
+			}
+			char[] out = new char[len];
+			for (int i = 0; i < len; i++) {
+				char c = input.charAt(i);
+				if (c >= 'A' && c <= 'Z') {
+					out[i] = (char) (c + ('a' - 'A'));
+				} else if (c == '`') {
+					out[i] = '\'';
+				} else {
+					out[i] = c;
+				}
+			}
+			return new String(out);
+		}
 		String s = input.toLowerCase(Locale.ROOT)
 				.replace("ɔ", "o")
 				.replace("ŋ", "ng")

@@ -12,41 +12,41 @@ This file is the source of truth for user-facing behaviors in A Church Companion
 - **`MainActivity`** *(sole `LAUNCHER` in `AndroidManifest.xml`)*:
   - Navigation cards for Songs of the Church (`SocHymnsActivity`), Efik Hymnal (`EfikHymnsActivity`), New Hymns (`NewHymnsActivity`), Holy Bible (`BibleBooksActivity`), and Saved Bookmarks (`SavedActivity`).
   - Instant 1-tap Light/Dark theme toggle (`btnTheme`); long-press resets to System Default.
-  - Triggers asynchronous background preloading of all 3 hymnals (`HymnRepository.preloadAllAsync()`) and Bible index (`AssetUtil.preloadAsync()`) on launch.
+  - Triggers asynchronous background preloading of all 3 hymnals + PDF score index (`HymnRepository.preloadAllAsync()`) and Bible index + SQLite database extraction (`AssetUtil.preloadAsync()`) on launch so cold-start navigation never blocks the UI thread.
 - **Edge-to-Edge System Bars (`SystemBarUtil`)**: Every Activity calls `SystemBarUtil.applyEdgeToEdge(...)` in `onCreate` and `SystemBarUtil.updateSystemBarAppearance(...)` in `onResume`.
 - **Keep-Screen-On (`FLAG_KEEP_SCREEN_ON`)**: Enabled in `BibleReaderActivity`, `LyricsActivity`, and `NewLyricsActivity` so the screen stays awake during worship and reading.
 
 ### Holy Bible
 - **`BibleBooksActivity`**:
-  - Sticky Old Testament (`tabOt`, `id < 470`) and New Testament (`tabNt`, `id >= 470`) pill tabs with saved instance state (`STATE_TESTAMENT`) and preserved per-testament scroll positions.
+  - Sticky Old Testament (`tabOt`, `id < 470`) and New Testament (`tabNt`, `id >= 470`) pill tabs with TalkBack `setSelected` state, saved instance state (`STATE_TESTAMENT`), and preserved per-testament scroll positions.
   - Horizontal swipe (`GestureDetector` + `dispatchTouchEvent` with `ACTION_CANCEL`) to switch between Old Testament (swipe left → NT) and New Testament (swipe right → OT) when search is empty (ignores touches starting inside `etSearch`).
-  - Live search (`etSearch`) across **both** Old and New Testaments (English + Efik with diacritic and `ng`/`n` normalization), with 1-tap Clear Search (`✕`) and empty-search state (`layoutEmpty` + `btnClearEmpty`).
+  - Live search (`etSearch`) across **both** Old and New Testaments (English + Efik with diacritic and `ng`/`n` normalization, plus aliases for `Psalms`/`Psalm` and `Song of Solomon`/`Song of Songs`), with 1-tap `48dp` Clear Search (`✕`) and empty-search state (`layoutEmpty` + `btnClearEmpty`).
   - Fast scroll enabled on book list; tapping a book opens `BibleChaptersActivity`.
 - **`BibleChaptersActivity`**:
   - Full-width chapter grid for the selected book; tapping a chapter opens `BibleReaderActivity`.
 - **`BibleReaderActivity`**:
-  - Offline SQLite Bible reader (`AssetUtil` + `BibleVersion`) supporting dynamic detection of installed translations (`efi`, `kjv`, `rsv`, `bbe`, `niv`) with live read-time text sanitization (`AssetUtil.cleanVerseText` stripping `[N]`/`[]` footnotes, BBE `\ch:v\` tags, and RSV backticks).
+  - Offline SQLite Bible reader (`AssetUtil` + `BibleVersion`) supporting dynamic detection of installed translations (`efi`, `kjv`, `rsv`, `bbe`, `niv`) off the UI thread with live read-time text sanitization (`AssetUtil.cleanVerseText` stripping `[N]`/`[]` footnotes, BBE `\ch:v\` tags, and RSV backticks).
   - Single-translation view and compact **Parallel View** picker (1st & 2nd translation dropdown popup selectors + one-tap `⇅ SWAP 1ST & 2ND` button) via `btnVersionSelector`.
-  - Bottom chapter navigation bar (`‹ PREV CH.` / `CHAPTER X OF Y ▾` / `NEXT CH. ›`), 5-column **Chapter Jump** modal (also accessible by tapping the book/chapter header title), and horizontal swipe (`GestureDetector` + `dispatchTouchEvent` with `ACTION_CANCEL`) bounded by `AssetUtil.getBookChapterCount`. *(Top-right `☰` menu removed intentionally since every action has a dedicated control.)*
+  - Bottom chapter navigation bar (`‹ PREV CH.` / `CHAPTER X OF Y ▾` / `NEXT CH. ›`), 5-column **Chapter Jump** modal (also accessible by tapping the focusable book/chapter header title), and horizontal swipe (`GestureDetector` + `dispatchTouchEvent` with `ACTION_CANCEL`) bounded by `AssetUtil.getBookChapterCount`. *(Top-right `☰` menu removed intentionally since every action has a dedicated control.)*
   - Chapter bookmark toggle on tap (`btnBookmark`); **long-press** on bookmark star opens `SavedActivity` ("View All Bookmarks").
   - Typography & Theme popover (`btnAa` via `TypographyHelper`), calibrated `crimson_pro_regular.ttf` metrics, and `includeFontPadding="false"` across scripture and hymn text views.
   - Verse actions on **long-press** (`setOnItemLongClickListener`): Compare Translations dialog, unified **Bookmark & Highlight Verse** (high-contrast `bg_verse_highlighted` card + 5dp accent spine + `★ BOOKMARKED` badge), Copy Verse, Share Verse.
-  - Preserves chapter across configuration changes (`STATE_CHAPTER`) and scrolls to `target_verse` when opened from a verse bookmark.
+  - Preserves chapter and scroll position across configuration/theme changes (`STATE_CHAPTER`, `STATE_SCROLL_INDEX`, `STATE_SCROLL_TOP`) and scrolls to `target_verse` when opened from a verse bookmark.
 
 ### Hymnals & Sheet Music
 - **`EfikHymnsActivity` & `SocHymnsActivity`**:
-  - Async hymn loading via `HymnRepository` + debounced 4-tier ranked search (`HymnRepository.searchHymnsRanked`: exact number → number prefix → title → lyrics) with Efik diacritic & `ng`/`n` normalization (`EfikHymnsActivity.normalizeEfik`), Clear Search (`✕`), and empty-search state.
+  - Async hymn loading via `HymnRepository` + debounced 4-tier ranked search (`HymnRepository.searchHymnsRanked`: exact number → number prefix → title → lyrics) with Efik diacritic & `ng`/`n` normalization (`EfikHymnsActivity.normalizeEfik`), `48dp` Clear Search (`✕`), and empty-search state.
   - `123` / `ABC` numeric keypad mode toggle (`btnKeypadMode`) and fast scroll.
 - **`NewHymnsActivity`**:
-  - Async hymn loading, alphabetical sorting, ranked search with Clear Search (`✕`), and empty-search state.
-  - Create custom hymn modal (`btnImport` / `+`) and export/import of `.acc`, `.hymn`, and `.json` packs (including split text/Bible + PDF score packs with deduplication and preview dialog).
-  - Deep-link `ACTION_VIEW` intent filters in `AndroidManifest.xml` for `.acc`, `.hymn`, and `.json` files (rejects `.apk` safely).
+  - Async hymn loading, alphabetical sorting, ranked search with `48dp` Clear Search (`✕`), and empty-search state.
+  - Create custom hymn modal (`btnImport` / `+`) and offline export/import of `.acc`, `.hymn`, and `.json` packs (`*/*` document picker, fixed hymn-number primary IDs for numbered hymnals, `PDF_File` preservation on lyric-only updates, and preview dialog).
+  - Deep-link `ACTION_VIEW` intent filters in `AndroidManifest.xml` for `application/vnd.americandynamics.acc`, `application/x-zip-compressed`, `.acc`, `.hymn`, and `.json` files (rejects `.apk` safely).
 - **`LyricsActivity`**:
   - Horizontal swipe (`GestureDetector` + `dispatchTouchEvent`) for Previous / Next Hymn.
-  - Share / Copy Hymn button (`btnShare`), typography popover (`btnAa`), hymn bookmark toggle (`btnBookmark`) with long-press to open `SavedActivity`.
+  - Share / Copy Hymn button (`btnShare`), typography popover (`btnAa`), hymn bookmark toggle (`btnBookmark`) with haptic long-press to open `SavedActivity`.
 - **`NewLyricsActivity` + `PdfRendererHelper` + `PdfPageAdapter` + `ZoomableRecyclerView`**:
   - Lyrics view with horizontal swipe for Previous / Next Hymn (disabled while viewing PDF score so pan/zoom works cleanly) and Share / Copy Hymn button (`btnShare`).
-  - Toggle between Lyrics and zoomable PDF Musical Score (`ZoomableRecyclerView` with pinch-to-zoom and double-tap zoom).
+  - Toggle between Lyrics and zoomable PDF Musical Score (`ZoomableRecyclerView` with pinch-to-zoom, double-tap zoom, and 1:1 zoomed vertical scrolling/panning) whenever the hymn's PDF score is installed locally (score bar hidden cleanly when not installed; all imports go through `+` in `NewHymnsActivity`).
   - `PdfRendererHelper` renders strictly with `Bitmap.Config.ARGB_8888` on warm parchment background (capped at 1800px wide with OOM fallback).
   - `PdfPageAdapter` clears recycled images with `setImageDrawable(null)` and keeps a non-zero loading placeholder height.
 

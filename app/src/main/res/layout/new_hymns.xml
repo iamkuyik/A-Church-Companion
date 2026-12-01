@@ -39,6 +39,7 @@
 				android:id="@+id/header_title"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
+				android:includeFontPadding="false"
 				android:fontFamily="@font/crimson_pro"
 				android:text="New Hymns &amp; Scores"
 				android:textColor="@color/colorTextPrimary"
@@ -91,12 +92,12 @@
 
 		<LinearLayout
 			android:layout_width="match_parent"
-			android:layout_height="44dp"
+			android:layout_height="48dp"
 			android:background="@drawable/bg_search_bar"
 			android:gravity="center_vertical"
 			android:orientation="horizontal"
 			android:paddingStart="14dp"
-			android:paddingEnd="8dp">
+			android:paddingEnd="2dp">
 
 			<ImageView
 				android:layout_width="18dp"
@@ -122,8 +123,8 @@
 
 			<TextView
 				android:id="@+id/btn_clear_search"
-				android:layout_width="32dp"
-				android:layout_height="32dp"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
 				android:background="?android:attr/selectableItemBackgroundBorderless"
 				android:clickable="true"
 				android:focusable="true"

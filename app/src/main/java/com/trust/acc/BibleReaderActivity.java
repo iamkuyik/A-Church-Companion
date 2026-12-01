@@ -45,6 +45,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class BibleReaderActivity extends AppCompatActivity {
 
 	private static final String STATE_CHAPTER = "state_chapter_number";
+	private static final String STATE_SCROLL_INDEX = "state_scroll_index";
+	private static final String STATE_SCROLL_TOP = "state_scroll_top";
 
 	private BibleReaderBinding binding;
 	private double size = 16;
@@ -67,6 +69,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 	private int totalChaptersInBook = 50;
 	private String currentNameEfi = "GENESIS";
 	private String targetVerse = null;
+	private int pendingScrollIndex = -1;
+	private int pendingScrollTop = 0;
 	private final HashSet<String> bookmarkedVersesInChapter = new HashSet<>();
 	private int selectableItemBackgroundResId = 0;
 	private GestureDetector gestureDetector;
@@ -92,6 +96,13 @@ public class BibleReaderActivity extends AppCompatActivity {
 	protected void onSaveInstanceState(@NonNull Bundle outState) {
 		super.onSaveInstanceState(outState);
 		outState.putInt(STATE_CHAPTER, currentChapterNumber);
+		if (binding != null) {
+			int idx = binding.listview1.getFirstVisiblePosition();
+			View firstChild = binding.listview1.getChildAt(0);
+			int top = firstChild != null ? firstChild.getTop() - binding.listview1.getPaddingTop() : 0;
+			outState.putInt(STATE_SCROLL_INDEX, idx);
+			outState.putInt(STATE_SCROLL_TOP, top);
+		}
 	}
 
 	@Override
@@ -105,7 +116,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		sp = getSharedPreferences("settings", Activity.MODE_PRIVATE);
 		activeVersionId = BibleVersion.getById(sp.getString("bible_version_id", "efi")).id;
 		isParallelMode = sp.getBoolean("bible_parallel_mode", false);
-		loadParallelPanePreferences();
+		loadSavedPanePreferencesFromPrefs();
 
 		binding.btnBack.setOnClickListener(_view -> finish());
 
@@ -224,6 +235,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 		if (efiName != null && !efiName.isEmpty()) currentNameEfi = efiName;
 		if (savedInstanceState != null) {
 			currentChapterNumber = savedInstanceState.getInt(STATE_CHAPTER, 1);
+			pendingScrollIndex = savedInstanceState.getInt(STATE_SCROLL_INDEX, -1);
+			pendingScrollTop = savedInstanceState.getInt(STATE_SCROLL_TOP, 0);
 		} else {
 			if (tVerse != null && !tVerse.isEmpty()) targetVerse = tVerse;
 			if (cNum != null && !cNum.isEmpty()) {
@@ -256,6 +269,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		}
 
 		updateChapterNavUi();
+		updateHeaderSubtitle();
 		reloadTypographyPreferences();
 		loadChapter(currentChapterNumber);
 	}
@@ -293,22 +307,22 @@ public class BibleReaderActivity extends AppCompatActivity {
 	}
 
 	/**
-	 * Loads the two independent Parallel View panes. Migrates the legacy v1.3.0 Efik-locked
-	 * preferences ("bible_parallel_eng_id" + "bible_parallel_efik_first") on first run.
+	 * Reads saved Parallel View pane IDs from SharedPreferences without opening SQLite on the UI thread.
+	 * Installed-column validation runs asynchronously inside loadChapter().
 	 */
-	private void loadParallelPanePreferences() {
+	private void loadSavedPanePreferencesFromPrefs() {
 		if (sp.contains("bible_parallel_primary_id") && sp.contains("bible_parallel_secondary_id")) {
-			parallelPrimaryId = BibleVersion.getById(this, sp.getString("bible_parallel_primary_id", "efi")).id;
-			parallelSecondaryId = BibleVersion.getById(this, sp.getString("bible_parallel_secondary_id", "kjv")).id;
+			parallelPrimaryId = BibleVersion.getById(sp.getString("bible_parallel_primary_id", "efi")).id;
+			parallelSecondaryId = BibleVersion.getById(sp.getString("bible_parallel_secondary_id", "kjv")).id;
 		} else {
-			String legacyEng = BibleVersion.getById(this, sp.getString("bible_parallel_eng_id", "kjv")).id;
+			String legacyEng = BibleVersion.getById(sp.getString("bible_parallel_eng_id", "kjv")).id;
 			if ("efi".equalsIgnoreCase(legacyEng)) legacyEng = "kjv";
 			boolean legacyEfikFirst = sp.getBoolean("bible_parallel_efik_first", true);
 			parallelPrimaryId = legacyEfikFirst ? "efi" : legacyEng;
 			parallelSecondaryId = legacyEfikFirst ? legacyEng : "efi";
 		}
 		if (parallelPrimaryId.equalsIgnoreCase(parallelSecondaryId)) {
-			parallelSecondaryId = pickAlternateVersion(parallelPrimaryId);
+			parallelSecondaryId = "efi".equalsIgnoreCase(parallelPrimaryId) ? "kjv" : "efi";
 		}
 	}
 
@@ -412,6 +426,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		TextView tvTitle = new TextView(this);
 		tvTitle.setText(currentBookName + (currentNameEfi != null && !currentNameEfi.isEmpty() ? " • " + currentNameEfi : ""));
 		tvTitle.setTextSize(19f);
+		tvTitle.setIncludeFontPadding(false);
 		if (serifFace != null) tvTitle.setTypeface(serifFace, Typeface.BOLD);
 		tvTitle.setTextColor(primaryColor);
 		LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
@@ -462,6 +477,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 			if (monoFace != null) cell.setTypeface(monoFace, Typeface.BOLD);
 			cell.setTextColor(isCurrent ? goldColor : primaryColor);
 			cell.setBackgroundResource(isCurrent ? R.drawable.bg_badge_gold : R.drawable.bg_chapter_cell);
+			cell.setSelected(isCurrent);
 			cell.setMinHeight(dp(44));
 			LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(0, dp(44), 1f);
 			if (ch % columns != 0) {
@@ -540,6 +556,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 				pickerBinding.tabModeParallel.setBackground(null);
 				pickerBinding.tabModeSingle.setTextColor(secondaryColor);
 				pickerBinding.tabModeParallel.setTextColor(secondaryColor);
+				pickerBinding.tabModeSingle.setSelected(!isParallelMode);
+				pickerBinding.tabModeParallel.setSelected(isParallelMode);
 
 				BibleVersion singleVer = BibleVersion.getById(activeVersionId);
 				BibleVersion paneOne = BibleVersion.getById(parallelPrimaryId);
@@ -715,6 +733,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		TextView tvName = new TextView(this);
 		tvName.setText(v.name);
 		tvName.setTextSize(15.5f);
+		tvName.setIncludeFontPadding(false);
 		if (serifFace != null) tvName.setTypeface(serifFace, Typeface.BOLD);
 		tvName.setTextColor(primaryColor);
 		textCol.addView(tvName);
@@ -722,6 +741,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		TextView tvSub = new TextView(this);
 		tvSub.setText(subtitle);
 		tvSub.setTextSize(12f);
+		tvSub.setIncludeFontPadding(false);
 		if (serifFace != null) tvSub.setTypeface(serifFace);
 		tvSub.setTextColor(secondaryColor);
 		textCol.addView(tvSub);
@@ -756,6 +776,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		card.setLayoutParams(cardLp);
 		card.setClickable(true);
 		card.setFocusable(true);
+		card.setSelected(isSelected);
 
 		TextView badge = new TextView(this);
 		badge.setText(v.abbrev);
@@ -777,6 +798,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		TextView tvName = new TextView(this);
 		tvName.setText(v.name);
 		tvName.setTextSize(15.5f);
+		tvName.setIncludeFontPadding(false);
 		if (serifFace != null) tvName.setTypeface(serifFace, Typeface.BOLD);
 		tvName.setTextColor(primaryColor);
 		textCol.addView(tvName);
@@ -784,6 +806,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		TextView tvSub = new TextView(this);
 		tvSub.setText(subtitle);
 		tvSub.setTextSize(12f);
+		tvSub.setIncludeFontPadding(false);
 		if (serifFace != null) tvSub.setTypeface(serifFace);
 		tvSub.setTextColor(secondaryColor);
 		textCol.addView(tvSub);
@@ -811,12 +834,33 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 		chapterExecutor.execute(() -> {
 			try {
-				int targetBook = (int) Double.parseDouble(currentBookId);
+				final Context appCtx = getApplicationContext();
+				int targetBook = parseBookId();
 				final ArrayList<HashMap<String, Object>> tempMap =
-						AssetUtil.getChapterVerses(getApplicationContext(), targetBook, requestedChapter);
+						AssetUtil.getChapterVerses(appCtx, targetBook, requestedChapter);
+				final String resolvedSingleId = BibleVersion.getById(appCtx, activeVersionId).id;
+				final String resolvedPrimaryId = BibleVersion.getById(appCtx, parallelPrimaryId).id;
+				String resolvedSecId = BibleVersion.getById(appCtx, parallelSecondaryId).id;
+				if (resolvedPrimaryId.equalsIgnoreCase(resolvedSecId)) {
+					for (BibleVersion v : BibleVersion.getSupportedVersions(appCtx)) {
+						if (!v.id.equalsIgnoreCase(resolvedPrimaryId)) {
+							resolvedSecId = v.id;
+							break;
+						}
+					}
+				}
+				final String finalSecondaryId = resolvedSecId;
 
 				runOnUiThread(() -> {
 					if (isFinishing() || isDestroyed() || seq != loadSequence.get()) return;
+					if (!resolvedSingleId.equals(activeVersionId)
+							|| !resolvedPrimaryId.equals(parallelPrimaryId)
+							|| !finalSecondaryId.equals(parallelSecondaryId)) {
+						activeVersionId = resolvedSingleId;
+						parallelPrimaryId = resolvedPrimaryId;
+						parallelSecondaryId = finalSecondaryId;
+						saveReadingPreferences();
+					}
 					if (!tempMap.isEmpty()) {
 						currentChapterNumber = requestedChapter;
 						reloadBookmarkedVerses();
@@ -848,7 +892,19 @@ public class BibleReaderActivity extends AppCompatActivity {
 								binding.listview1.setSelection(0);
 							}
 							targetVerse = null;
+							pendingScrollIndex = -1;
+						} else if (pendingScrollIndex >= 0 && pendingScrollIndex < listmap.size()) {
+							final int restoreIdx = pendingScrollIndex;
+							final int restoreTop = pendingScrollTop;
+							pendingScrollIndex = -1;
+							pendingScrollTop = 0;
+							binding.listview1.post(() -> {
+								if (!isFinishing() && !isDestroyed()) {
+									binding.listview1.setSelectionFromTop(restoreIdx, restoreTop);
+								}
+							});
 						} else {
+							pendingScrollIndex = -1;
 							binding.listview1.setSelection(0);
 						}
 					} else {
@@ -958,6 +1014,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 			TextView text = new TextView(this);
 			text.setText(getVerseText(verse, v.id));
 			text.setTextSize((int) size);
+			text.setIncludeFontPadding(false);
 			text.setTypeface(serifFace != null ? serifFace : Typeface.SERIF);
 			text.setTextColor(ContextCompat.getColor(this, R.color.colorTextPrimary));
 			text.setLineSpacing(0, 1.4f);

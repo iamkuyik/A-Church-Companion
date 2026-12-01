@@ -52,7 +52,7 @@ def build_hymns_and_bibles_pack(soc_json: Path, new_json: Path, bible_db: Path, 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_out = output_path.with_suffix(".acc.tmp")
     with zipfile.ZipFile(tmp_out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-        zf.writestr("hymns.json", json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))
+        zf.writestr("hymns.json", json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         if bible_db.is_file():
             zf.write(bible_db, arcname="bible_bilingual.db")
 
@@ -85,7 +85,7 @@ def build_scores_only_pack(new_json: Path, pdf_source: Path, output_path: Path) 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_out = output_path.with_suffix(".acc.tmp")
     with zipfile.ZipFile(tmp_out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-        zf.writestr("hymns.json", json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))
+        zf.writestr("hymns.json", json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         for pdf_name in sorted(referenced_pdfs.keys(), key=str.lower):
             zf.writestr(pdf_name, referenced_pdfs[pdf_name])
 

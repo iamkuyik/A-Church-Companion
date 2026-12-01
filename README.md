@@ -1,6 +1,6 @@
 # A Church Companion (ACC) ☩
 
-[![Release](https://img.shields.io/badge/Release-v1.4.0-8B2635.svg?style=flat-square)](https://github.com/iamkuyik/A-Church-Companion/releases)
+[![Release](https://img.shields.io/badge/Release-v1.5.0-8B2635.svg?style=flat-square)](https://github.com/iamkuyik/A-Church-Companion/releases)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%2B)-2D5D4B.svg?style=flat-square)](https://developer.android.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-D4AF37.svg?style=flat-square)](LICENSE)
 
@@ -14,13 +14,13 @@
 ## ✦ Core Features
 
 ### 📖 Public-Domain Bilingual Holy Bible (Edisana Ŋwed Abasi & English)
-* **Zero-Latency Offline SQLite Engine:** Compact (`12.4 MB`), primary-key-ordered (`WITHOUT ROWID`) offline SQLite database covering all 66 books (31,102 verses) across three public-domain texts:
+* **Zero-Latency Offline SQLite Engine:** Compact (`12.5 MB`), primary-key-ordered (`WITHOUT ROWID`) offline SQLite database covering all 66 books (31,102 verses) across three public-domain texts (expandable up to 5 translations via `.acc` packs):
   * **Ŋwed Abasi (EFI)** — Classic traditional Efik Bible
   * **King James Version (KJV)**
   * **Bible in Basic English (BBE)**
-* **Flexible Single & Parallel Reading:** Pair any two translations side-by-side or read any single translation full-width.
-* **Verse Actions:** Long-press any verse to compare all translations, bookmark, copy, or share a formatted citation.
-* **Smart Navigation:** Cross-testament book search, quick chapter grid, density-calibrated horizontal chapter swiping, and `☰` reader navigation menu.
+* **Flexible Single & Parallel Reading:** Pair any two translations side-by-side (with compact dropdown selectors and 1-tap `⇅ SWAP 1ST & 2ND`) or read any single translation full-width.
+* **Verse Actions:** Long-press any verse to compare all installed translations, bookmark & highlight, copy, or share a formatted citation.
+* **Smart Navigation:** Cross-testament book search with horizontal OT/NT swipe, quick chapter grid, bottom `‹ PREV CH.` / `CHAPTER X OF Y ▾` / `NEXT CH. ›` bar, 5-column Chapter Jump modal, and horizontal chapter swiping.
 
 ### 🎶 Public-Domain Hymnals & Extensible `.acc` Packs
 1. **Classic Hymns (Songs of the Church Starter — 115 Hymns):**
@@ -28,16 +28,16 @@
 2. **Ŋwed Ikwọ (Traditional Efik Hymnal — 512 Hymns):**
    * Traditional Efik hymnal texts with accented diacritics (`ŋ`, `ɔ`, `ẹ`, `ọ`, `ụ`) and diacritic-tolerant search.
 3. **Spiritual Songs & Custom Packs (12 Starter Hymns + Unlimited Imports):**
-   * Manual hymn creation, custom hymnal editing, and single-file `.acc` / `.json` import & export so congregations can load their own licensed hymnals and sheet music privately offline.
+   * Manual hymn creation, custom hymnal editing, and single-file `.acc` / `.json` import & export via the `+` button in **New Hymns** so congregations can load their own licensed hymnals, Bibles, and sheet music privately offline.
 
 ### 🎼 On-Demand Zoomable Sheet Music Viewer
 * **Single Lightweight APK:** No bundled PDF bloat—musical scores are loaded on demand when a user imports an `.acc` score pack.
-* **Hardware-Accelerated Score Reader:** Lazy-loaded background rendering via Android `PdfRenderer` (`RGB_565`) with smooth pinch-to-zoom, double-tap zoom, and 2D panning in `ZoomableRecyclerView`.
-* **Zero Network Permissions:** ACC never requests `INTERNET` permission; `.acc` packs are imported locally via Android's document picker or shared directly from Files / messaging apps.
+* **Crisp Score Reader:** Lazy-loaded background rendering via Android `PdfRenderer` (`ARGB_8888` on warm parchment) with smooth pinch-to-zoom, double-tap zoom, and 1:1 2D panning in `ZoomableRecyclerView`.
+* **Zero Network Permissions:** ACC never requests `INTERNET` permission; `.acc` packs are imported locally via Android's document picker or opened directly from Files / Downloads / messaging apps.
 
 ### 🕯️ Sacred Editorial Liturgical UI
-* **Sanctuary-Tuned Themes:** Hymnal Parchment (Light), Midnight Sanctuary (Dark), and System Auto (applied consistently even on cold-start file opens).
-* **Typography Controls:** *Crimson Pro* & *JetBrains Mono* (SIL OFL-1.1) with instant font-family, size, and theme switching via the `Aa` popover.
+* **Sanctuary-Tuned Themes:** Hymnal Parchment (Light), Midnight Sanctuary (Dark), and System Auto (applied consistently even on cold-start file opens), plus keep-screen-on during reading and singing.
+* **Typography Controls:** Subsets of *Crimson Pro* & *JetBrains Mono* (SIL OFL-1.1) with instant font-family, size, and theme switching via the `Aa` popover.
 
 ---
 
@@ -46,7 +46,7 @@
 * **Language:** Java (JDK 17)
 * **Build System:** Gradle 8.13 with Android Gradle Plugin (AGP) 8.12.0
 * **Minimum / Target SDK:** Android 8.0 (API 26) → Android 14 (API 34)
-* **Optimization:** R8 code minification + resource shrinking, WebP Adaptive Icons, `WITHOUT ROWID` SQLite Bible engine, streaming Zip-Safe `.acc` importer, shared background I/O executor
+* **Optimization:** R8 code minification + resource shrinking, glyph-subsetted TTF fonts, WebP Adaptive Icons, `WITHOUT ROWID` SQLite Bible engine, streaming Zip-Safe `.acc` importer, shared background I/O executor
 
 ---
 
@@ -60,14 +60,18 @@
 ### Build Commands
 
 ```bash
+# Run feature guard & unit tests
+python3 tools/verify_features.py
+./gradlew testDebugUnitTest --no-daemon
+
 # Build Release APK (R8 minified & resource-shrunk)
 ./gradlew assembleRelease
 
 # Build Debug APK
 ./gradlew assembleDebug
 
-# Optional: Package a congregation's local PDFs + hymns into a single .acc pack
-python3 tools/build_scores_pack.py --hymns-json /path/to/hymns.json --pdf-dir /path/to/pdfs --output releases/my_pack.acc
+# Optional: Build split congregation .acc packs (hymns+bibles and/or PDF scores)
+python3 tools/build_scores_pack.py --mode both --pdf-source /path/to/pdfs --out-dir releases
 
 # Clean build artifacts
 ./gradlew clean

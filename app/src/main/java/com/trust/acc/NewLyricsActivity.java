@@ -8,7 +8,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
@@ -31,6 +30,7 @@ public class NewLyricsActivity extends AppCompatActivity {
 
 	private static final String STATE_HYMN_INDEX = "state_hymn_index";
 	private static final String STATE_SHOWING_PDF = "state_showing_pdf";
+	private static final String STATE_SCROLL_Y = "state_scroll_y";
 
 	private NewLyricsBinding binding;
 	private double size = 18;
@@ -64,6 +64,9 @@ public class NewLyricsActivity extends AppCompatActivity {
 		super.onSaveInstanceState(outState);
 		outState.putInt(STATE_HYMN_INDEX, currentHymnIndex);
 		outState.putBoolean(STATE_SHOWING_PDF, isShowingPdf);
+		if (binding != null) {
+			outState.putInt(STATE_SCROLL_Y, binding.scrollLyrics.getScrollY());
+		}
 	}
 
 	@Override
@@ -84,6 +87,7 @@ public class NewLyricsActivity extends AppCompatActivity {
 
 		// Long-press bookmark star opens Saved Manager
 		binding.btnBookmark.setOnLongClickListener(v -> {
+			v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
 			startActivity(new Intent(this, SavedActivity.class));
 			return true;
 		});
@@ -166,15 +170,8 @@ public class NewLyricsActivity extends AppCompatActivity {
 	private void showScorePackPrompt() {
 		new AlertDialog.Builder(this)
 				.setTitle("Musical Score Not Installed")
-				.setMessage("To keep the app lightweight, musical score PDFs are imported on demand via .acc packs.\n\nDownload a score pack from GitHub Releases or import one shared by your congregation to view zoomable scores offline.")
-				.setPositiveButton("Open Releases", (d, w) -> {
-					try {
-						startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SCORES_PACK_URL)));
-					} catch (Exception e) {
-						Toast.makeText(this, "Could not open browser: " + e.getMessage(), Toast.LENGTH_LONG).show();
-					}
-				})
-				.setNegativeButton("Close", null)
+				.setMessage("Musical score PDFs can be imported offline via .acc packs.\n\nUse the + button on the New Hymns screen to import a hymn or musical score pack.")
+				.setPositiveButton("OK", null)
 				.show();
 	}
 
@@ -264,6 +261,7 @@ public class NewLyricsActivity extends AppCompatActivity {
 		final String passedPdf = getIntent().getStringExtra("pdf");
 		final int restoredIndex = savedInstanceState != null ? savedInstanceState.getInt(STATE_HYMN_INDEX, -1) : -1;
 		final boolean restorePdf = savedInstanceState != null && savedInstanceState.getBoolean(STATE_SHOWING_PDF, false);
+		final int restoredScrollY = savedInstanceState != null ? savedInstanceState.getInt(STATE_SCROLL_Y, 0) : 0;
 
 		applyTypographyPreferences();
 
@@ -278,6 +276,8 @@ public class NewLyricsActivity extends AppCompatActivity {
 			updateBookmarkIcon();
 			if (restorePdf && pdfAvailableLocally) {
 				openPdfScoreView();
+			} else if (restoredScrollY > 0) {
+				binding.scrollLyrics.post(() -> binding.scrollLyrics.scrollTo(0, restoredScrollY));
 			}
 		}
 
@@ -308,8 +308,24 @@ public class NewLyricsActivity extends AppCompatActivity {
 						displayHymn(finalIdx);
 						if (restorePdf && pdfAvailableLocally) {
 							openPdfScoreView();
+						} else if (restoredScrollY > 0) {
+							binding.scrollLyrics.post(() -> binding.scrollLyrics.scrollTo(0, restoredScrollY));
 						}
 					} else {
+						// Refresh lyrics and PDF_File from repository in case a saved bookmark held a pre-import snapshot
+						HashMap<String, Object> latest = loaded.get(finalIdx);
+						String latestTitle = latest.get("Title") != null ? latest.get("Title").toString() : hymnTitle;
+						String latestLyrics = latest.get("Lyrics") != null ? latest.get("Lyrics").toString() : hymnLyrics;
+						String latestPdf = latest.get("PDF_File") != null ? latest.get("PDF_File").toString() : "";
+						if (!latestTitle.equals(hymnTitle) || !latestLyrics.equals(hymnLyrics) || !latestPdf.equals(hymnPDF)) {
+							hymnTitle = latestTitle;
+							hymnLyrics = latestLyrics;
+							hymnPDF = latestPdf;
+							binding.txtTitle.setText(hymnTitle);
+							binding.tvBodyTitle.setText(hymnTitle);
+							binding.txtLyrics.setText(LyricsActivity.formatHymnLyrics(this, hymnLyrics));
+						}
+						updateScoreButtonState();
 						updateBookmarkIcon();
 					}
 				}
@@ -340,16 +356,22 @@ public class NewLyricsActivity extends AppCompatActivity {
 	private void updateScoreButtonState() {
 		if (BuildConfig.ENABLE_SHEET_MUSIC && hymnPDF != null && !hymnPDF.trim().isEmpty()) {
 			pdfAvailableLocally = HymnRepository.getInstance(this).hasPdfAvailable(hymnPDF);
+		} else {
+			pdfAvailableLocally = false;
+		}
+		if (pdfAvailableLocally) {
 			binding.barToggleScore.setVisibility(View.VISIBLE);
 			binding.btnToggle.setVisibility(View.VISIBLE);
 			if (!isShowingPdf) {
-				binding.btnToggle.setText(pdfAvailableLocally ? "VIEW MUSICAL SCORE" : "GET MUSICAL SCORE PACK");
+				binding.btnToggle.setText("VIEW MUSICAL SCORE");
 			}
 		} else {
-			pdfAvailableLocally = false;
+			isShowingPdf = false;
 			binding.barToggleScore.setVisibility(View.GONE);
 			binding.btnToggle.setVisibility(View.GONE);
 			binding.pdfContainer.setVisibility(View.GONE);
+			binding.scrollLyrics.setVisibility(View.VISIBLE);
+			binding.btnAa.setVisibility(View.VISIBLE);
 		}
 	}
 

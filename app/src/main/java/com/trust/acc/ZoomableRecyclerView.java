@@ -9,6 +9,7 @@ import android.view.ScaleGestureDetector;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 /**
@@ -24,9 +25,9 @@ public class ZoomableRecyclerView extends RecyclerView {
     private float scaleFactor = 1.0f;
     private float translateX = 0f;
     private float translateY = 0f;
+    private float scrollRemainderY = 0f;
 
     private float lastTouchX;
-    private float lastTouchY;
     private int activePointerId = MotionEvent.INVALID_POINTER_ID;
     private boolean isScaling = false;
 
@@ -49,10 +50,13 @@ public class ZoomableRecyclerView extends RecyclerView {
     }
 
     private void init(Context context) {
+        super.setLayoutManager(new ZoomLinearLayoutManager(context));
+
         scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
             public boolean onScaleBegin(@NonNull ScaleGestureDetector detector) {
                 isScaling = true;
+                scrollRemainderY = 0f;
                 return true;
             }
 
@@ -104,10 +108,23 @@ public class ZoomableRecyclerView extends RecyclerView {
         });
     }
 
+    @Override
+    public void setLayoutManager(@Nullable LayoutManager layout) {
+        if (layout instanceof LinearLayoutManager && !(layout instanceof ZoomLinearLayoutManager)) {
+            LinearLayoutManager llm = (LinearLayoutManager) layout;
+            if (llm.getOrientation() == LinearLayoutManager.VERTICAL && !llm.getReverseLayout()) {
+                super.setLayoutManager(new ZoomLinearLayoutManager(getContext()));
+                return;
+            }
+        }
+        super.setLayoutManager(layout);
+    }
+
     public void resetZoom() {
         scaleFactor = 1.0f;
         translateX = 0f;
         translateY = 0f;
+        scrollRemainderY = 0f;
         invalidate();
     }
 
@@ -155,8 +172,8 @@ public class ZoomableRecyclerView extends RecyclerView {
             case MotionEvent.ACTION_DOWN: {
                 final int pointerIndex = ev.getActionIndex();
                 lastTouchX = ev.getX(pointerIndex);
-                lastTouchY = ev.getY(pointerIndex);
                 activePointerId = ev.getPointerId(pointerIndex);
+                scrollRemainderY = 0f;
                 break;
             }
             case MotionEvent.ACTION_MOVE: {
@@ -167,21 +184,13 @@ public class ZoomableRecyclerView extends RecyclerView {
                     final int pointerIndex = ev.findPointerIndex(activePointerId);
                     if (pointerIndex != -1) {
                         final float x = ev.getX(pointerIndex);
-                        final float y = ev.getY(pointerIndex);
                         final float dx = x - lastTouchX;
-                        final float dy = y - lastTouchY;
-
-                        translateX += dx;
-                        // Use explicit non-zero scroll direction (-1 up, +1 down) to avoid (int) truncation to 0
-                        int scrollDir = dy > 0 ? -1 : (dy < 0 ? 1 : 0);
-                        if (scrollDir != 0 && !canScrollVertically(scrollDir)) {
-                            translateY += dy;
+                        if (dx != 0f) {
+                            translateX += dx;
+                            clampTranslations();
+                            invalidate();
                         }
-                        clampTranslations();
-                        invalidate();
-
                         lastTouchX = x;
-                        lastTouchY = y;
                     }
                 }
                 break;
@@ -199,7 +208,6 @@ public class ZoomableRecyclerView extends RecyclerView {
                     final int newPointerIndex = pointerIndex == 0 ? 1 : 0;
                     if (newPointerIndex < ev.getPointerCount()) {
                         lastTouchX = ev.getX(newPointerIndex);
-                        lastTouchY = ev.getY(newPointerIndex);
                         activePointerId = ev.getPointerId(newPointerIndex);
                     }
                 }
@@ -220,5 +228,55 @@ public class ZoomableRecyclerView extends RecyclerView {
         canvas.scale(scaleFactor, scaleFactor);
         super.dispatchDraw(canvas);
         canvas.restore();
+    }
+
+    private final class ZoomLinearLayoutManager extends LinearLayoutManager {
+
+        ZoomLinearLayoutManager(Context context) {
+            super(context, LinearLayoutManager.VERTICAL, false);
+        }
+
+        @Override
+        public int scrollVerticallyBy(int dy, Recycler recycler, State state) {
+            if (scaleFactor <= 1.0f || dy == 0) {
+                scrollRemainderY = 0f;
+                return super.scrollVerticallyBy(dy, recycler, state);
+            }
+
+            // Convert screen-space dy into unscaled layout-space pixels so zoomed content moves 1:1 with finger/fling
+            float desiredLayoutDy = (dy / scaleFactor) + scrollRemainderY;
+            int layoutStep = (int) desiredLayoutDy;
+            int scrollDir = dy > 0 ? 1 : -1;
+
+            if (layoutStep == 0 && ZoomableRecyclerView.this.canScrollVertically(scrollDir)) {
+                scrollRemainderY = desiredLayoutDy;
+                return dy;
+            }
+
+            int actualLayout = layoutStep != 0 ? super.scrollVerticallyBy(layoutStep, recycler, state) : 0;
+            if (layoutStep != 0 && actualLayout == layoutStep) {
+                scrollRemainderY = desiredLayoutDy - layoutStep;
+                return dy;
+            }
+
+            // Reached top/bottom layout boundary: pan translateY smoothly across the scaled viewport edge
+            scrollRemainderY = 0f;
+            float consumedScreen = actualLayout * scaleFactor;
+            float remainingScreenDy = dy - consumedScreen;
+            float prevTranslateY = translateY;
+            translateY -= remainingScreenDy;
+            clampTranslations();
+            float pannedScreen = prevTranslateY - translateY;
+            if (pannedScreen != 0f) {
+                invalidate();
+            }
+
+            int totalConsumed = Math.round(consumedScreen + pannedScreen);
+            if (dy > 0) {
+                return Math.max(0, Math.min(dy, totalConsumed));
+            } else {
+                return Math.min(0, Math.max(dy, totalConsumed));
+            }
+        }
     }
 }

@@ -5,7 +5,19 @@ plugins {
 def keystorePropertiesFile = rootProject.file("keystore.properties")
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
-	keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+	keystorePropertiesFile.withInputStream { stream ->
+		keystoreProperties.load(stream)
+	}
+}
+def hasValidReleaseKeystore = keystorePropertiesFile.exists() &&
+		keystoreProperties['storeFile']?.trim() &&
+		file(keystoreProperties['storeFile']).exists() &&
+		keystoreProperties['storePassword']?.trim() &&
+		keystoreProperties['keyAlias']?.trim() &&
+		keystoreProperties['keyPassword']?.trim()
+def requireReleaseSigning = project.findProperty("requireReleaseSigning")?.toString()?.toBoolean() ?: false
+if (requireReleaseSigning && !hasValidReleaseKeystore) {
+	throw new GradleException("Release signing is required (-PrequireReleaseSigning=true), but a valid keystore configuration is missing.")
 }
 
 android {
@@ -20,17 +32,17 @@ android {
 		versionName "1.5.0"
 		vectorDrawables.useSupportLibrary = true
 		buildConfigField "boolean", "ENABLE_SHEET_MUSIC", "true"
-		buildConfigField "String", "SCORES_PACK_URL", "\"https://github.com/iamkuyik/A-Church-Companion/releases/latest\""
 	}
 
 	compileOptions {
+		encoding = "UTF-8"
 		sourceCompatibility JavaVersion.VERSION_17
 		targetCompatibility JavaVersion.VERSION_17
 	}
 
 	signingConfigs {
 		release {
-			if (keystorePropertiesFile.exists()) {
+			if (hasValidReleaseKeystore) {
 				storeFile file(keystoreProperties['storeFile'])
 				storePassword keystoreProperties['storePassword']
 				keyAlias keystoreProperties['keyAlias']
@@ -46,7 +58,7 @@ android {
 			minifyEnabled true
 			shrinkResources true
 			proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-			if (keystorePropertiesFile.exists()) {
+			if (hasValidReleaseKeystore) {
 				signingConfig signingConfigs.release
 			} else {
 				signingConfig signingConfigs.debug
