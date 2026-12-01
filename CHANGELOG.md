@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.0] - 2026-12-01
+
+### Added
+- **Persistent CI Release Signing & Version Gates:** Wired GitHub Actions (`KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) and Gradle (`-PrequireReleaseSigning=true`) so release tags always ship signed with a persistent release certificate and strictly increasing `versionCode`.
+- **Bible Book Aliases & Canonical Names:** Updated canonical display names (`Psalms`, `Song of Solomon`), fixed `1 ŊWED TIMOTHY`, and added cross-testament search aliases (`Psalm`/`Psalms`, `Song of Songs`/`Song of Solomon`, `Canticles`).
+- **Expanded `.acc` Deep-Link & Picker Support:** Added `application/vnd.americandynamics.acc` and `application/x-zip-compressed` `ACTION_VIEW` intent filters plus `*/*` document-picker support so `.acc` packs downloaded via Chrome/Android Files open reliably.
+- **Startup, Scroll & PDF Zoom Performance:** Warmed SQLite Bible extraction asynchronously off the UI thread (`AssetUtil.preloadAsync`), added a lock-free PDF availability cache in `HymnRepository`, added a single-pass ASCII fast-path in `EfikHymnsActivity.normalizeEfik`, and scaled zoomed PDF vertical scrolling 1:1 with finger drag and inertial fling in `ZoomableRecyclerView`.
+- **Accessibility & Reader State Polish:** Added TalkBack `setSelected()` states across pill tabs, expanded search clear (`✕`) and keypad toggles to `48dp` touch targets, added theme-aware dark-mode emerald badge tokens, preserved scroll positions across theme switches, and refreshed saved bookmark snapshots on open.
+
+### Fixed
+- **BBE Scripture Database Repairs (`DB v3`):** Restored missing public-domain BBE `Isaiah 65:1–25` and `Isaiah 66:1–24`, populated 66 blank Psalm final verses and 39 blank OT chapter-boundary verses, completed `3 John 1:14`, and stripped 11 stray `\` characters across `bible_bilingual.db`.
+- **Numbered Hymnal `.acc` Importer IDs:** Keyed deduplication and merging in numbered hymnals (`soc`, `efik`) strictly on fixed hymn numbers (`num:<id>`) so distinct hymns sharing a title never overwrite one another during pack import, and preserved existing `PDF_File` fields during lyric-only updates.
+- **Reader & Lyric Edge Cases:** Validated single-translation fallback after pack reset or cloud restore (`bible_db_meta.xml` excluded from backup), decoupled `rsv` and `niv` column checks in `AssetUtil`, and fixed multi-echo parenthetical dimming in `LyricsActivity`.
+
+### Changed / Removed
+- **APK Size Reduction (`-20.1%`, `8.69 MB → 6.95 MB`):** Dynamically subsetted *Crimson Pro* & *JetBrains Mono* TTFs to all corpus glyphs (including full Efik diacritics), removed unused `crimson_pro_bold_italic.ttf` and dead drawables, and minified bundled hymnal JSONs.
+- **Unified `+` Pack Import UX:** Removed the `"GET MUSICAL SCORE PACK"` button and download menu item so all hymn, Bible, and musical score packs are imported offline via the `+` button in *New Hymns*.
+
 ## [1.5.0] - 2026-11-23
 
 ### Added
