@@ -254,6 +254,7 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
 def check_assets_and_release_packs(errors: list[str]) -> None:
     import hashlib
     import json
+    import sqlite3
     import zipfile
 
     assets_dir = ROOT / "app" / "src" / "main" / "assets"
@@ -266,6 +267,57 @@ def check_assets_and_release_packs(errors: list[str]) -> None:
             errors.append("bible_index.json: book 260 canonical name_en must be 'Song of Solomon'")
         if books.get(610, {}).get("name_efi") != "1 ŊWED TIMOTHY":
             errors.append("bible_index.json: book 610 name_efi must be '1 ŊWED TIMOTHY'")
+
+    # Guard 1: Zero subdot vowels (ọ/ẹ/ị/ụ) in bible_bilingual.db Efik verses
+    db_asset = assets_dir / "bible_bilingual.db"
+    if db_asset.is_file():
+        con = sqlite3.connect(f"file:{db_asset}?mode=ro", uri=True)
+        try:
+            subdot_count = con.execute(
+                "SELECT COUNT(*) FROM verses WHERE "
+                "efi LIKE '%\u1ecd%' OR efi LIKE '%\u1ecc%' OR "
+                "efi LIKE '%\u1eb9%' OR efi LIKE '%\u1eb8%' OR "
+                "efi LIKE '%\u1ecb%' OR efi LIKE '%\u1eca%' OR "
+                "efi LIKE '%\u1ee5%' OR efi LIKE '%\u1ee4%'"
+            ).fetchone()[0]
+            if subdot_count != 0:
+                errors.append(
+                    f"bible_bilingual.db: found {subdot_count} Efik verse(s) with non-Efik subdot vowels (ọ/ẹ/ị/ụ)"
+                )
+        finally:
+            con.close()
+
+    # Guard 2: No numbered stanza ends with a verbatim duplicate of its own [CHORUS]/[REFRAIN]
+    def _norm_block(lines: list[str]) -> str:
+        return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", " ".join(lines).lower())).strip()
+
+    for hymn_file in ("soc_hymns.json", "efik_hymns.json", "new_hymns.json"):
+        h_path = assets_dir / hymn_file
+        if not h_path.is_file():
+            continue
+        for hymn in json.loads(read_text(h_path)):
+            blocks = [b.strip() for b in re.split(r"\n\s*\n", str(hymn.get("Lyrics", "")).strip()) if b.strip()]
+            choruses = []
+            stanzas = []
+            for b in blocks:
+                lines = [ln.strip() for ln in b.splitlines() if ln.strip()]
+                if not lines:
+                    continue
+                if re.match(r"^\[(CHORUS|REFRAIN)\]$", lines[0], re.I) and len(lines) > 1:
+                    choruses.append(lines[1:])
+                elif re.match(r"^\d+\.$", lines[0]) and len(lines) > 1:
+                    stanzas.append((lines[0], lines[1:]))
+            if not choruses:
+                continue
+            c_lines = choruses[0]
+            c_norm = _norm_block(c_lines)
+            if len(c_lines) < 2 or len(c_norm) < 20:
+                continue
+            for v_lbl, s_lines in stanzas:
+                if len(s_lines) > len(c_lines) and _norm_block(s_lines[-len(c_lines):]) == c_norm:
+                    errors.append(
+                        f"{hymn_file}: '{hymn.get('Title')}' stanza {v_lbl} ends with a duplicate of its [CHORUS]/[REFRAIN]"
+                    )
 
     hb_pack = ROOT / "releases" / "acc_hymns_and_bibles.acc"
     if hb_pack.is_file():
