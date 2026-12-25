@@ -307,6 +307,15 @@ def check_assets_and_release_packs(errors: list[str]) -> None:
                     choruses.append(lines[1:])
                 elif re.match(r"^\d+\.$", lines[0]) and len(lines) > 1:
                     stanzas.append((lines[0], lines[1:]))
+            # Guard 3: No consecutive numbered stanzas with identical lyrics
+            for idx in range(len(stanzas) - 1):
+                lbl_a, lines_a = stanzas[idx]
+                lbl_b, lines_b = stanzas[idx + 1]
+                norm_a = _norm_block(lines_a)
+                if len(norm_a) >= 20 and norm_a == _norm_block(lines_b):
+                    errors.append(
+                        f"{hymn_file}: '{hymn.get('Title')}' has consecutive duplicate stanzas ({lbl_a} and {lbl_b})"
+                    )
             if not choruses:
                 continue
             c_lines = choruses[0]
