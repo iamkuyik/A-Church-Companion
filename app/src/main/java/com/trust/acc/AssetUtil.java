@@ -33,7 +33,7 @@ public final class AssetUtil {
     private static final String KEY_EXTRACTED_DB_VERSION = "extracted_db_version";
     private static final String KEY_IMPORTED_BIBLE_PACK = "imported_bible_pack";
     /** Increment whenever bundled bible_bilingual.db content/schema is updated in assets. */
-    private static final int CURRENT_BIBLE_DB_VERSION = 4;
+    private static final int CURRENT_BIBLE_DB_VERSION = 5;
 
     private static final Pattern BRACKET_FOOTNOTE_PATTERN = Pattern.compile("\\s*\\[\\d+\\]|\\s*\\[\\]");
     private static final Pattern LEGACY_MERGED_TAG_PATTERN = Pattern.compile("\\[\\s*\\([^)]+\\s+\\d+:\\d+\\)\\s*([^\\]]*?)\\s*\\]");
