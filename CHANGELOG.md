@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.7.0] - 2026-12-26
+
+### Added
+- **Live-Preview Typography Bottom Sheet (`Aa`):** Migrated `dialog_typography_settings.xml` and `TypographyHelper` to a low-scrim (`0.20f`) `BottomSheetDialog` with `bg_bottom_sheet`, `36×4dp` drag handle, `STATE_EXPANDED`, and `CLOCK_TICK` tab haptics.
+- **Exact-Number Quick Jump & Keyboard Auto-Hide:** Added `UiFlowUtil.resolveExactHymnJumpMatch` (submit Jump on `SocHymnsActivity` & `EfikHymnsActivity`) and `UiFlowUtil.hideKeyboardOnScroll` across all 4 searchable list screens.
+- **Reduced-Motion Page-Turn Transitions:** Added `UiFlowUtil.areAnimationsEnabled` (`ANIMATOR_DURATION_SCALE`) and `UiFlowUtil.animatePageTurn` (`140ms`, `18dp`) with `CLOCK_TICK` haptics in `LyricsActivity`, `NewLyricsActivity`, and `BibleReaderActivity`.
+- **Android 13+ Monochrome Launcher Icon:** Added `ic_launcher_monochrome.xml` inside the `66×66dp` safe zone and wired `<monochrome>` in `mipmap-anydpi-v26/ic_launcher.xml`.
+- **Paired-Repo Parity Checker & Regression Guards:** Added standalone `tools/check_parity.py` and expanded `tools/verify_features.py` (Pass 1 Guards 1–3 + Pass 2/3 invariants) and `CoreFeatureRegressionTest` (`17/17` tests).
+
+### Fixed
+- **Hymn Corpus Repairs (Pass 1, Open Subset):** Mirrored `SoC #20` (ref. `#512`), `SoC #113` (ref. `#721`), and `Efik #128` (`[REFRAIN]` split off stanza 1).
+- **Efik Bible DB Alignment (`DB v5`):** Fixed `Luke 23:17` `mmọ` → `mmɔ`, rejoined 8 backfilled TR-omitted slots (`Matt 17:20–21`, `Mark 7:15–16`, `Mark 9:43–44`, `Mark 9:45–46`, `Mark 11:25–26`, `Mark 15:27–28`, `Luke 17:34–36`, `Acts 8:36–37` with `efi = ""`), removed `Psalm 81:1` duplicate superscription, and aligned `Genesis 2:12–14` and `Psalm 119:140–143`.
+- **Optical & Accessibility Polish (Pass 2):** Upgraded light/dark contrast tokens to WCAG AA (`>= 5.16:1`), added `bg_home_card` tonal separation, `48dp` touch targets, font-scale-safe bottom chapter bar, custom `ic_share` vector, upright parallel Bible text, Antique Gold stanza numbers, clean plain-text `formatHymnForShare`, `sw600dp` tablet reading margins, and calm error copy.
+
 ## [1.6.0] - 2026-12-01
 
 ### Added
