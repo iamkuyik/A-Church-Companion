@@ -256,6 +256,29 @@ public class CoreFeatureRegressionTest {
     }
 
     @Test
+    public void formatHymnLineHtml_stylesStandaloneStanzaNumbersAndHeadersInGold() {
+        assertEquals("<font color='#7C5818'><b>1.</b></font><br>",
+                LyricsActivity.formatHymnLineHtml("1.", "#7C5818", "#6A6359"));
+        assertEquals("<font color='#D4AF37'><b>12.</b></font><br>",
+                LyricsActivity.formatHymnLineHtml("  12.  ", "#D4AF37", "#94A3B8"));
+        assertEquals("<br><font color='#7C5818'><b>— CHORUS —</b></font><br>",
+                LyricsActivity.formatHymnLineHtml("[CHORUS]", "#7C5818", "#6A6359"));
+        assertEquals("<br><font color='#7C5818'><b>— REFRAIN —</b></font><br>",
+                LyricsActivity.formatHymnLineHtml("[REFRAIN]", "#7C5818", "#6A6359"));
+        // Normal lyrics starting with digits or prose must not be misclassified as stanza numbers
+        assertEquals("10,000 reasons to sing<br>",
+                LyricsActivity.formatHymnLineHtml("10,000 reasons to sing", "#7C5818", "#6A6359"));
+    }
+
+    @Test
+    public void formatHymnForShare_replacesRawBracketTagsWithEditorialHeaders() {
+        String raw = "1.\nFaith of our fathers!\n\n[CHORUS]\nFaith of our fathers, holy faith!\n\n[REFRAIN]\nWe will be true.";
+        String expected = "512. Faith of Our Fathers\n\n1.\nFaith of our fathers!\n\n— CHORUS —\nFaith of our fathers, holy faith!\n\n— REFRAIN —\nWe will be true.";
+        assertEquals(expected, LyricsActivity.formatHymnForShare("512. Faith of Our Fathers", raw));
+        assertEquals("512. Faith of Our Fathers", LyricsActivity.formatHymnForShare("512. Faith of Our Fathers", "   "));
+    }
+
+    @Test
     public void normalizeEfik_asciiFastPathAndDiacriticsProduceExactOutput() {
         String lowerAscii = "44. beyond the sunset";
         // Pure lowercase ASCII without backticks returns identical string instance with 0 extra allocation

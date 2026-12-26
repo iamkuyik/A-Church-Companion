@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -915,9 +916,10 @@ public class BibleReaderActivity extends AppCompatActivity {
 				});
 
 			} catch (final Exception e) {
+				Log.e("BibleReaderActivity", "Failed to load chapter " + requestedChapter, e);
 				runOnUiThread(() -> {
 					if (isFinishing() || isDestroyed() || seq != loadSequence.get()) return;
-					Toast.makeText(getApplicationContext(), "Reader Error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+					Toast.makeText(getApplicationContext(), "Unable to load this chapter. Please try again.", Toast.LENGTH_SHORT).show();
 					binding.progressbar1.setVisibility(View.GONE);
 					binding.listview1.setVisibility(View.VISIBLE);
 				});
@@ -1194,7 +1196,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 			if (activeReadingTypeface != null) {
 				rowBinding.tvPrimary.setTypeface(activeReadingTypeface, Typeface.NORMAL);
-				rowBinding.tvSecondary.setTypeface(activeReadingTypeface, Typeface.ITALIC);
+				rowBinding.tvSecondary.setTypeface(activeReadingTypeface, Typeface.NORMAL);
 			}
 
 			return convertView;

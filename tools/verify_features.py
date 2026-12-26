@@ -180,6 +180,7 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
                 ("GestureDetector", "horizontal hymn swipe detector"),
                 ("dispatchTouchEvent", "touch dispatch for hymn swipe"),
                 ("btnShare.setOnClickListener", "share or copy hymn action"),
+                ("formatHymnForShare", "clean plain-text hymn share formatting"),
                 ("btnBookmark.setOnLongClickListener", "long-press bookmark star -> SavedActivity"),
                 ("btnAa.setOnClickListener", "typography popover"),
             ],
@@ -191,6 +192,7 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
                 ("GestureDetector", "horizontal hymn swipe detector"),
                 ("dispatchTouchEvent", "touch dispatch for hymn swipe"),
                 ("btnShare.setOnClickListener", "share or copy hymn action"),
+                ("formatHymnForShare", "clean plain-text hymn share formatting"),
                 ("pdfContainer.getVisibility() == View.VISIBLE", "disable swipe while viewing PDF score"),
                 ("openPdfScoreView", "PDF musical score view toggle"),
                 ("btnBookmark.setOnLongClickListener", "long-press bookmark star -> SavedActivity"),
@@ -231,10 +233,17 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
             ],
         ),
         (
+            RES_DIR / "layout" / "lyrics.xml",
+            [
+                ("@drawable/ic_share", "consistent custom vector share icon"),
+            ],
+        ),
+        (
             RES_DIR / "layout" / "new_lyrics.xml",
             [
                 ("com.trust.acc.ZoomableRecyclerView", "zoomable PDF score recycler view"),
                 ('includeFontPadding="false"', "calibrated first-line Crimson Pro spacing"),
+                ("@drawable/ic_share", "consistent custom vector share icon"),
             ],
         ),
     ]

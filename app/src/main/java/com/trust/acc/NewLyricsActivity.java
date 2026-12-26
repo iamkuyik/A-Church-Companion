@@ -145,7 +145,7 @@ public class NewLyricsActivity extends AppCompatActivity {
 		String title = hymnTitle != null ? hymnTitle.trim() : "";
 		String lyrics = hymnLyrics != null ? hymnLyrics.trim() : "";
 		if (title.isEmpty() && lyrics.isEmpty()) return;
-		final String formatted = title + "\n\n" + lyrics;
+		final String formatted = LyricsActivity.formatHymnForShare(title, lyrics);
 		String[] options = new String[]{"Share Hymn", "Copy Lyrics"};
 		new AlertDialog.Builder(this)
 				.setTitle(title.isEmpty() ? "Hymn" : title)
