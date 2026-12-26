@@ -8,8 +8,10 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 
@@ -64,6 +66,15 @@ public class EfikHymnsActivity extends AppCompatActivity {
 		super.onDestroy();
 	}
 
+	private void openHymn(HashMap<String, Object> selected) {
+		UiFlowUtil.hideKeyboard(this, binding.etSearch);
+		Intent intent = new Intent(this, LyricsActivity.class);
+		intent.putExtra("Title", selected.get("Title") != null ? selected.get("Title").toString() : "");
+		intent.putExtra("Lyrics", selected.get("Lyrics") != null ? selected.get("Lyrics").toString() : "");
+		intent.putExtra("source_type", "efik");
+		startActivity(intent);
+	}
+
 	private void initialize() {
 		binding.btnBack.setOnClickListener(_v -> finish());
 
@@ -86,14 +97,26 @@ public class EfikHymnsActivity extends AppCompatActivity {
 
 		View.OnClickListener clearSearchListener = v -> {
 			binding.etSearch.setText("");
-			binding.etSearch.clearFocus();
-			InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-			if (imm != null) {
-				imm.hideSoftInputFromWindow(binding.etSearch.getWindowToken(), 0);
-			}
+			UiFlowUtil.hideKeyboard(this, binding.etSearch);
 		};
 		binding.btnClearSearch.setOnClickListener(clearSearchListener);
 		binding.btnClearEmpty.setOnClickListener(clearSearchListener);
+
+		binding.etSearch.setOnEditorActionListener((v, actionId, event) -> {
+			boolean isSubmit = actionId == EditorInfo.IME_ACTION_SEARCH
+					|| actionId == EditorInfo.IME_ACTION_DONE
+					|| (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+					&& event.getAction() == KeyEvent.ACTION_DOWN);
+			if (!isSubmit) return false;
+			String query = binding.etSearch.getText() != null ? binding.etSearch.getText().toString() : "";
+			HashMap<String, Object> exact = UiFlowUtil.resolveExactHymnJumpMatch(search_backup, query);
+			if (exact != null) {
+				openHymn(exact);
+			} else {
+				UiFlowUtil.hideKeyboard(this, binding.etSearch);
+			}
+			return true;
+		});
 
 		binding.etSearch.addTextChangedListener(new TextWatcher() {
 			@Override
@@ -116,13 +139,9 @@ public class EfikHymnsActivity extends AppCompatActivity {
 
 		binding.listview1.setOnItemClickListener((parent, view, position, id) -> {
 			if (position < 0 || position >= listmap.size()) return;
-			HashMap<String, Object> selected = listmap.get(position);
-			Intent intent = new Intent(this, LyricsActivity.class);
-			intent.putExtra("Title", selected.get("Title") != null ? selected.get("Title").toString() : "");
-			intent.putExtra("Lyrics", selected.get("Lyrics") != null ? selected.get("Lyrics").toString() : "");
-			intent.putExtra("source_type", "efik");
-			startActivity(intent);
+			openHymn(listmap.get(position));
 		});
+		UiFlowUtil.hideKeyboardOnScroll(this, binding.listview1, binding.etSearch);
 	}
 
 	private void initializeLogic() {

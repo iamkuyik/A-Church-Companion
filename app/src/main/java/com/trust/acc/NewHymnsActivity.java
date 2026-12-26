@@ -174,6 +174,7 @@ public class NewHymnsActivity extends AppCompatActivity {
 		listAdapter = new Listview1Adapter(hymnListMap);
 		binding.listview1.setAdapter(listAdapter);
 		binding.listview1.setFastScrollEnabled(true);
+		UiFlowUtil.hideKeyboardOnScroll(this, binding.listview1, binding.etSearch);
 
 		binding.listview1.setOnItemClickListener((parent, view, position, id) -> {
 			if (position < 0 || position >= hymnListMap.size()) return;

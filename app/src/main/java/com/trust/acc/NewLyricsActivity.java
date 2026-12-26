@@ -126,12 +126,14 @@ public class NewLyricsActivity extends AppCompatActivity {
 						&& Math.abs(velocityX) > velocityThresholdPx) {
 					if (diffX > 0) {
 						if (currentHymnIndex > 0) {
-							displayHymn(currentHymnIndex - 1);
+							binding.scrollLyrics.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+							displayHymn(currentHymnIndex - 1, -1);
 							return true;
 						}
 					} else {
 						if (currentHymnIndex != -1 && currentHymnIndex < masterHymns.size() - 1) {
-							displayHymn(currentHymnIndex + 1);
+							binding.scrollLyrics.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+							displayHymn(currentHymnIndex + 1, 1);
 							return true;
 						}
 					}
@@ -334,6 +336,10 @@ public class NewLyricsActivity extends AppCompatActivity {
 	}
 
 	private void displayHymn(int index) {
+		displayHymn(index, 0);
+	}
+
+	private void displayHymn(int index, int slideDirection) {
 		if (index < 0 || index >= masterHymns.size()) return;
 		currentHymnIndex = index;
 		HashMap<String, Object> item = masterHymns.get(index);
@@ -351,6 +357,7 @@ public class NewLyricsActivity extends AppCompatActivity {
 		showLyricsView();
 		updateScoreButtonState();
 		updateBookmarkIcon();
+		UiFlowUtil.animatePageTurn(binding.scrollLyrics, slideDirection);
 	}
 
 	private void updateScoreButtonState() {

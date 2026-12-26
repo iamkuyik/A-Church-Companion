@@ -72,6 +72,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 	private String targetVerse = null;
 	private int pendingScrollIndex = -1;
 	private int pendingScrollTop = 0;
+	private int pendingSlideDirection = 0;
 	private final HashSet<String> bookmarkedVersesInChapter = new HashSet<>();
 	private int selectableItemBackgroundResId = 0;
 	private GestureDetector gestureDetector;
@@ -139,11 +140,15 @@ public class BibleReaderActivity extends AppCompatActivity {
 		// Bottom Chapter Navigation Bar (Prev / Chapter Jump / Next)
 		binding.btnPrevChapter.setOnClickListener(v -> {
 			if (currentChapterNumber > 1) {
+				v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+				pendingSlideDirection = -1;
 				loadChapter(currentChapterNumber - 1);
 			}
 		});
 		binding.btnNextChapter.setOnClickListener(v -> {
 			if (currentChapterNumber < totalChaptersInBook) {
+				v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+				pendingSlideDirection = 1;
 				loadChapter(currentChapterNumber + 1);
 			}
 		});
@@ -176,10 +181,14 @@ public class BibleReaderActivity extends AppCompatActivity {
 						&& Math.abs(velocityX) > velocityThresholdPx) {
 					if (diffX > 0) {
 						if (currentChapterNumber > 1) {
+							binding.listview1.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+							pendingSlideDirection = -1;
 							loadChapter(currentChapterNumber - 1);
 							return true;
 						}
 					} else if (currentChapterNumber < totalChaptersInBook) {
+						binding.listview1.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+						pendingSlideDirection = 1;
 						loadChapter(currentChapterNumber + 1);
 						return true;
 					}
@@ -862,6 +871,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 						parallelSecondaryId = finalSecondaryId;
 						saveReadingPreferences();
 					}
+					final int slideDir = pendingSlideDirection;
+					pendingSlideDirection = 0;
 					if (!tempMap.isEmpty()) {
 						currentChapterNumber = requestedChapter;
 						reloadBookmarkedVerses();
@@ -908,6 +919,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 							pendingScrollIndex = -1;
 							binding.listview1.setSelection(0);
 						}
+						UiFlowUtil.animatePageTurn(binding.listview1, slideDir);
 					} else {
 						Toast.makeText(getApplicationContext(), "End of book reached", Toast.LENGTH_SHORT).show();
 					}
@@ -919,6 +931,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 				Log.e("BibleReaderActivity", "Failed to load chapter " + requestedChapter, e);
 				runOnUiThread(() -> {
 					if (isFinishing() || isDestroyed() || seq != loadSequence.get()) return;
+					pendingSlideDirection = 0;
 					Toast.makeText(getApplicationContext(), "Unable to load this chapter. Please try again.", Toast.LENGTH_SHORT).show();
 					binding.progressbar1.setVisibility(View.GONE);
 					binding.listview1.setVisibility(View.VISIBLE);
