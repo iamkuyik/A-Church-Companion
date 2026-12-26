@@ -8,7 +8,7 @@
 	android:layout_height="wrap_content"
 	android:orientation="vertical"
 	android:background="?android:attr/selectableItemBackground"
-	android:paddingHorizontal="20dp"
+	android:paddingHorizontal="@dimen/reading_horizontal_padding"
 	android:paddingTop="18dp"
 	android:paddingBottom="4dp">
 
@@ -87,7 +87,7 @@
 		android:textSize="17.5sp"
 		android:lineSpacingMultiplier="1.45" />
 
-	<!-- Secondary Scripture Passage (Efik in Parallel, with Accent Left Border) -->
+	<!-- Secondary Scripture Passage (Efik in Parallel, upright with Accent Left Border) -->
 	<TextView
 		android:id="@+id/tv_secondary"
 		android:focusable="false"
@@ -99,11 +99,10 @@
 		android:paddingStart="12dp"
 		android:paddingEnd="4dp"
 		android:fontFamily="@font/crimson_pro"
-		android:textStyle="italic"
 		android:text="Ke editọñọ Abasi okobot enyọñ ye isọñ."
 		android:textColor="@color/colorEnglishScripture"
 		android:textSize="15.5sp"
-		android:lineSpacingMultiplier="1.4" />
+		android:lineSpacingMultiplier="1.42" />
 
 	<!-- Fine Hairline Divider between verses -->
 	<View

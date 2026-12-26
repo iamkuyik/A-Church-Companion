@@ -30,6 +30,7 @@ public class LyricsActivity extends AppCompatActivity {
 	private static final String STATE_HYMN_INDEX = "state_hymn_index";
 	private static final String STATE_SCROLL_Y = "state_scroll_y";
 	private static final Pattern PAREN_PATTERN = Pattern.compile("\\(([^)]+)\\)");
+	private static final Pattern STANZA_NUM_PATTERN = Pattern.compile("^\\d+\\.$");
 
 	private LyricsBinding binding;
 	private double size = 18;
@@ -142,7 +143,7 @@ public class LyricsActivity extends AppCompatActivity {
 		String title = currentRawTitle != null ? currentRawTitle.trim() : "";
 		String lyrics = currentRawLyrics != null ? currentRawLyrics.trim() : "";
 		if (title.isEmpty() && lyrics.isEmpty()) return;
-		final String formatted = title + "\n\n" + lyrics;
+		final String formatted = formatHymnForShare(title, lyrics);
 		String[] options = new String[]{"Share Hymn", "Copy Lyrics"};
 		new AlertDialog.Builder(this)
 				.setTitle(title.isEmpty() ? "Hymn" : title)
@@ -308,21 +309,50 @@ public class LyricsActivity extends AppCompatActivity {
 		if (line.equalsIgnoreCase("[REFRAIN]") || line.equalsIgnoreCase("REFRAIN:")) {
 			return "<br><font color='" + goldHex + "'><b>— REFRAIN —</b></font><br>";
 		}
+		if (STANZA_NUM_PATTERN.matcher(line).matches()) {
+			return "<font color='" + goldHex + "'><b>" + line + "</b></font><br>";
+		}
 		String encoded = escapeHtml(line);
 		encoded = PAREN_PATTERN.matcher(encoded).replaceAll("<i><font color='" + echoHex + "'>($1)</font></i>");
 		return encoded + "<br>";
 	}
 
 	/**
-	 * Formats hymn lyrics into Sacred Editorial HTML, styling [CHORUS] and [REFRAIN] headers
-	 * in theme-aware gold and parenthetical harmony/echo phrases in theme-aware muted italics.
+	 * Formats hymn title and lyrics into clean plain text for sharing or copying,
+	 * converting raw [CHORUS] / [REFRAIN] markers into readable editorial headers.
+	 */
+	public static String formatHymnForShare(String title, String rawLyrics) {
+		String cleanTitle = title != null ? title.trim() : "";
+		String cleanRaw = rawLyrics != null ? rawLyrics.replace("\r\n", "\n").trim() : "";
+		if (cleanRaw.isEmpty()) return cleanTitle;
+
+		String[] lines = cleanRaw.split("\n", -1);
+		StringBuilder body = new StringBuilder(cleanRaw.length() + 32);
+		for (int i = 0; i < lines.length; i++) {
+			if (i > 0) body.append('\n');
+			String trimmed = lines[i].trim();
+			if (trimmed.equalsIgnoreCase("[CHORUS]") || trimmed.equalsIgnoreCase("CHORUS:")) {
+				body.append("— CHORUS —");
+			} else if (trimmed.equalsIgnoreCase("[REFRAIN]") || trimmed.equalsIgnoreCase("REFRAIN:")) {
+				body.append("— REFRAIN —");
+			} else {
+				body.append(lines[i]);
+			}
+		}
+		if (cleanTitle.isEmpty()) return body.toString();
+		return cleanTitle + "\n\n" + body;
+	}
+
+	/**
+	 * Formats hymn lyrics into Sacred Editorial HTML, styling [CHORUS], [REFRAIN], and stanza
+	 * number headers in theme-aware gold and parenthetical harmony/echo phrases in muted italics.
 	 */
 	public static CharSequence formatHymnLyrics(Context context, String raw) {
 		if (raw == null || raw.isEmpty()) return "";
 		int currentNightMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
 		boolean isNight = currentNightMode == Configuration.UI_MODE_NIGHT_YES;
-		String goldHex = isNight ? "#D4AF37" : "#9A722C";
-		String echoHex = isNight ? "#94A3B8" : "#787167";
+		String goldHex = isNight ? "#D4AF37" : "#7C5818";
+		String echoHex = isNight ? "#94A3B8" : "#6A6359";
 
 		String[] lines = raw.replace("\r\n", "\n").split("\n");
 		StringBuilder sb = new StringBuilder(raw.length() + 128);

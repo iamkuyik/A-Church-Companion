@@ -53,8 +53,8 @@
 			style="@style/Widget.MaterialComponents.Button.TextButton"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:minHeight="36dp"
-			android:paddingHorizontal="8dp"
+			android:minHeight="48dp"
+			android:paddingHorizontal="10dp"
 			android:text="SAVED"
 			android:textSize="11sp"
 			android:letterSpacing="0.08"
@@ -67,7 +67,7 @@
 			style="@style/Widget.MaterialComponents.Button.TextButton"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:minHeight="36dp"
+			android:minHeight="48dp"
 			android:paddingHorizontal="12dp"
 			android:text="THEME"
 			android:textSize="11sp"
@@ -96,7 +96,7 @@
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:orientation="vertical"
-			android:paddingHorizontal="20dp"
+			android:paddingHorizontal="@dimen/home_horizontal_padding"
 			android:paddingTop="18dp"
 			android:paddingBottom="36dp">
 
@@ -144,7 +144,7 @@
 				android:clickable="true"
 				android:focusable="true"
 				android:foreground="?android:attr/selectableItemBackground"
-				android:background="@drawable/bg_search_bar"
+				android:background="@drawable/bg_home_card"
 				android:layout_marginBottom="22dp">
 
 				<LinearLayout
@@ -271,7 +271,7 @@
 					android:clickable="true"
 					android:focusable="true"
 					android:foreground="?android:attr/selectableItemBackground"
-					android:background="@drawable/bg_search_bar"
+					android:background="@drawable/bg_home_card"
 					android:layout_marginBottom="10dp">
 
 					<LinearLayout
@@ -347,7 +347,7 @@
 					android:clickable="true"
 					android:focusable="true"
 					android:foreground="?android:attr/selectableItemBackground"
-					android:background="@drawable/bg_search_bar"
+					android:background="@drawable/bg_home_card"
 					android:layout_marginBottom="10dp">
 
 					<LinearLayout
@@ -423,7 +423,7 @@
 					android:clickable="true"
 					android:focusable="true"
 					android:foreground="?android:attr/selectableItemBackground"
-					android:background="@drawable/bg_search_bar"
+					android:background="@drawable/bg_home_card"
 					android:layout_marginBottom="10dp">
 
 					<LinearLayout

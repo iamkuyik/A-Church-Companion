@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Constrain reading measure on tablets & wide screens (~60-72ch) -->
+    <dimen name="home_horizontal_padding">72dp</dimen>
+    <dimen name="reading_horizontal_padding">72dp</dimen>
+    <dimen name="lyrics_horizontal_padding">88dp</dimen>
+</resources>

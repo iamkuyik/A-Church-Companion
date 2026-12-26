@@ -3,9 +3,9 @@
 	<!-- Sacred Editorial Design System: Hymnal Parchment Theme -->
 	<color name="colorPrimary">#1A1715</color>
 	<color name="colorPrimaryDark">#0D1524</color>
-	<color name="colorAccent">#9A722C</color>
+	<color name="colorAccent">#7C5818</color>
 	<color name="colorOnAccent">#FFFFFF</color>
-	<color name="colorAntiqueGold">#9A722C</color>
+	<color name="colorAntiqueGold">#7C5818</color>
 
 	<!-- Surfaces: Sacred Hymnal Parchment -->
 	<color name="colorBackground">#FAF6EE</color>
@@ -23,17 +23,17 @@
 	<!-- Editorial Typography -->
 	<color name="colorTextPrimary">#1A1715</color>
 	<color name="colorTextSecondary">#57524B</color>
-	<color name="colorTextTertiary">#787167</color>
+	<color name="colorTextTertiary">#6A6359</color>
 	<color name="colorEnglishScripture">#3F3B36</color>
 
 	<!-- Restrained Badges & Inputs -->
 	<color name="colorSearchBg">#F4EFE4</color>
 	<color name="colorBadgeBg">#EFE8DA</color>
-	<color name="colorSubtleGoldStroke">#559A722C</color>
+	<color name="colorSubtleGoldStroke">#557C5818</color>
 	<color name="colorBadgeEmeraldBg">#1A1E5641</color>
 	<color name="colorBadgeEmeraldStroke">#401E5641</color>
 	<color name="colorVerseHighlightBg">#FDE68A</color>
 	<color name="colorVerseHighlightStroke">#D97706</color>
 	<color name="colorControlHighlight">#EAE2D3</color>
-	<color name="colorControlNormal">#787167</color>
+	<color name="colorControlNormal">#6A6359</color>
 </resources>

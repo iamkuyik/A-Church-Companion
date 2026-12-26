@@ -26,10 +26,10 @@ This file is the source of truth for user-facing behaviors in A Church Companion
   - Full-width chapter grid for the selected book; tapping a chapter opens `BibleReaderActivity`.
 - **`BibleReaderActivity`**:
   - Offline SQLite Bible reader (`AssetUtil` + `BibleVersion`) supporting dynamic detection of installed translations (`efi`, `kjv`, `rsv`, `bbe`, `niv`) off the UI thread with live read-time text sanitization (`AssetUtil.cleanVerseText` stripping `[N]`/`[]` footnotes, BBE `\ch:v\` tags, and RSV backticks).
-  - Single-translation view and compact **Parallel View** picker (1st & 2nd translation dropdown popup selectors + one-tap `⇅ SWAP 1ST & 2ND` button) via `btnVersionSelector`.
-  - Bottom chapter navigation bar (`‹ PREV CH.` / `CHAPTER X OF Y ▾` / `NEXT CH. ›`), 5-column **Chapter Jump** modal (also accessible by tapping the focusable book/chapter header title), and horizontal swipe (`GestureDetector` + `dispatchTouchEvent` with `ACTION_CANCEL`) bounded by `AssetUtil.getBookChapterCount`. *(Top-right `☰` menu removed intentionally since every action has a dedicated control.)*
+  - Single-translation view and compact **Parallel View** picker (1st & 2nd translation dropdown popup selectors + one-tap `⇅ SWAP 1ST & 2ND` button) via `btnVersionSelector`; secondary parallel text renders upright with a subtle left border for calm legibility.
+  - Bottom chapter navigation bar (`‹ PREV CH.` / `CHAPTER X OF Y ▾` / `NEXT CH. ›`, font-scale resilient), 5-column **Chapter Jump** modal (also accessible by tapping the focusable book/chapter header title), and horizontal swipe (`GestureDetector` + `dispatchTouchEvent` with `ACTION_CANCEL`) bounded by `AssetUtil.getBookChapterCount`. *(Top-right `☰` menu removed intentionally since every action has a dedicated control.)*
   - Chapter bookmark toggle on tap (`btnBookmark`); **long-press** on bookmark star opens `SavedActivity` ("View All Bookmarks").
-  - Typography & Theme popover (`btnAa` via `TypographyHelper`), calibrated `crimson_pro_regular.ttf` metrics, and `includeFontPadding="false"` across scripture and hymn text views.
+  - Typography & Theme popover (`btnAa` via `TypographyHelper`), calibrated `crimson_pro_regular.ttf` metrics, WCAG AA contrast palettes, responsive tablet reading margins (`values-sw600dp/dimens.xml`), and `includeFontPadding="false"` across scripture and hymn text views.
   - Verse actions on **long-press** (`setOnItemLongClickListener`): Compare Translations dialog, unified **Bookmark & Highlight Verse** (high-contrast `bg_verse_highlighted` card + 5dp accent spine + `★ BOOKMARKED` badge), Copy Verse, Share Verse.
   - Preserves chapter and scroll position across configuration/theme changes (`STATE_CHAPTER`, `STATE_SCROLL_INDEX`, `STATE_SCROLL_TOP`) and scrolls to `target_verse` when opened from a verse bookmark.
 
@@ -43,9 +43,9 @@ This file is the source of truth for user-facing behaviors in A Church Companion
   - Deep-link `ACTION_VIEW` intent filters in `AndroidManifest.xml` for `application/vnd.americandynamics.acc`, `application/x-zip-compressed`, `.acc`, `.hymn`, and `.json` files (rejects `.apk` safely).
 - **`LyricsActivity`**:
   - Horizontal swipe (`GestureDetector` + `dispatchTouchEvent`) for Previous / Next Hymn.
-  - Share / Copy Hymn button (`btnShare`), typography popover (`btnAa`), hymn bookmark toggle (`btnBookmark`) with haptic long-press to open `SavedActivity`.
+  - Editorial lyrics formatting (`formatHymnLyrics`: Antique Gold `[CHORUS]`, `[REFRAIN]`, and stanza numbers, muted italic parenthetical echoes), clean plain-text Share / Copy Hymn (`btnShare` via `formatHymnForShare` & custom `ic_share` vector), typography popover (`btnAa`), hymn bookmark toggle (`btnBookmark`) with haptic long-press to open `SavedActivity`.
 - **`NewLyricsActivity` + `PdfRendererHelper` + `PdfPageAdapter` + `ZoomableRecyclerView`**:
-  - Lyrics view with horizontal swipe for Previous / Next Hymn (disabled while viewing PDF score so pan/zoom works cleanly) and Share / Copy Hymn button (`btnShare`).
+  - Lyrics view with horizontal swipe for Previous / Next Hymn (disabled while viewing PDF score so pan/zoom works cleanly) and clean Share / Copy Hymn button (`btnShare` via `formatHymnForShare`).
   - Toggle between Lyrics and zoomable PDF Musical Score (`ZoomableRecyclerView` with pinch-to-zoom, double-tap zoom, and 1:1 zoomed vertical scrolling/panning) whenever the hymn's PDF score is installed locally (score bar hidden cleanly when not installed; all imports go through `+` in `NewHymnsActivity`).
   - `PdfRendererHelper` renders strictly with `Bitmap.Config.ARGB_8888` on warm parchment background (capped at 1800px wide with OOM fallback).
   - `PdfPageAdapter` clears recycled images with `setImageDrawable(null)` and keeps a non-zero loading placeholder height.
