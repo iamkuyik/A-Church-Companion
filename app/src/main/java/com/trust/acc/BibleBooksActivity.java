@@ -107,6 +107,7 @@ public class BibleBooksActivity extends AppCompatActivity {
 			intent.putExtra("chapter_count", book.get("chapters") != null ? book.get("chapters").toString() : "1");
 			startActivity(intent);
 		});
+		UiFlowUtil.hideKeyboardOnScroll(this, binding.listview1, binding.etSearch);
 
 		// Density-scaled horizontal swipe detector for Old / New Testament switching
 		final float density = getResources().getDisplayMetrics().density;

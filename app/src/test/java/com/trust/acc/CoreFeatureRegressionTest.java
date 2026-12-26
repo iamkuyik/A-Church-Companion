@@ -279,6 +279,29 @@ public class CoreFeatureRegressionTest {
     }
 
     @Test
+    public void uiFlowUtil_resolveExactHymnJumpMatchPrefersExactNumberAndUniqueText() {
+        List<HashMap<String, Object>> master = new ArrayList<>();
+        master.add(hymn("1a. Tell Them of Jesus", "Tell them today", "1a"));
+        master.add(hymn("12. Amazing Grace", "How sweet the sound", "12"));
+        master.add(hymn("120. Standing on the Promises", "Standing firm", "120"));
+        master.add(hymn("409. O Think of the Home over There", "Over there", "409"));
+        master.add(hymn("500. Grace Greater", "Grace and mercy", "500"));
+
+        // Exact numeric match opens immediately even when prefix matches exist (12 vs 120)
+        assertEquals("12. Amazing Grace", UiFlowUtil.resolveExactHymnJumpMatch(master, "12").get("Title"));
+        // Alphanumeric hymn number is matched case-insensitively
+        assertEquals("1a. Tell Them of Jesus", UiFlowUtil.resolveExactHymnJumpMatch(master, " 1A ").get("Title"));
+        // Single unambiguous text query opens immediately
+        assertEquals("409. O Think of the Home over There",
+                UiFlowUtil.resolveExactHymnJumpMatch(master, "home over there").get("Title"));
+        // Ambiguous multi-match query returns null (leaves list visible for manual tap)
+        assertNull(UiFlowUtil.resolveExactHymnJumpMatch(master, "grace"));
+        // Non-existent number or empty query returns null
+        assertNull(UiFlowUtil.resolveExactHymnJumpMatch(master, "999"));
+        assertNull(UiFlowUtil.resolveExactHymnJumpMatch(master, "   "));
+    }
+
+    @Test
     public void normalizeEfik_asciiFastPathAndDiacriticsProduceExactOutput() {
         String lowerAscii = "44. beyond the sunset";
         // Pure lowercase ASCII without backticks returns identical string instance with 0 extra allocation

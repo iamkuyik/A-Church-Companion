@@ -3,19 +3,23 @@ package com.trust.acc;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.widget.SeekBar;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.trust.acc.databinding.DialogTypographySettingsBinding;
 
 /**
  * Shared helper for reader typography (Font Family, Font Size) and instant Theme switching
- * inside the "Aa" popover across BibleReaderActivity, LyricsActivity, and NewLyricsActivity.
+ * inside the live-preview "Aa" bottom sheet across BibleReaderActivity, LyricsActivity, and NewLyricsActivity.
  */
 public final class TypographyHelper {
 
@@ -66,13 +70,19 @@ public final class TypographyHelper {
         final DialogTypographySettingsBinding dialogBinding =
                 DialogTypographySettingsBinding.inflate(activity.getLayoutInflater());
 
-        final AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setView(dialogBinding.getRoot())
-                .setCancelable(true)
-                .create();
+        final BottomSheetDialog dialog = new BottomSheetDialog(activity);
+        dialog.setContentView(dialogBinding.getRoot());
+        dialog.setCancelable(true);
+        dialog.setOnShowListener(d -> {
+            View sheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (sheet != null) {
+                sheet.setBackgroundColor(Color.TRANSPARENT);
+                BottomSheetBehavior.from(sheet).setState(BottomSheetBehavior.STATE_EXPANDED);
+            }
+        });
 
         if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setDimAmount(0.20f);
         }
 
         final int goldColor = ContextCompat.getColor(activity, R.color.colorAntiqueGold);
@@ -107,6 +117,7 @@ public final class TypographyHelper {
         refreshThemeTabs.run();
 
         dialogBinding.tabThemeLight.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             themeSp.edit().putString("mode", "light").apply();
             refreshThemeTabs.run();
             dialog.dismiss();
@@ -114,6 +125,7 @@ public final class TypographyHelper {
         });
 
         dialogBinding.tabThemeDark.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             themeSp.edit().putString("mode", "dark").apply();
             refreshThemeTabs.run();
             dialog.dismiss();
@@ -121,6 +133,7 @@ public final class TypographyHelper {
         });
 
         dialogBinding.tabThemeSystem.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             themeSp.edit().putString("mode", "system").apply();
             refreshThemeTabs.run();
             dialog.dismiss();
@@ -164,6 +177,7 @@ public final class TypographyHelper {
         refreshFontTabs.run();
 
         dialogBinding.tabFontSystem.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             settingsSp.edit().putString(KEY_FONT_FAMILY, FONT_SYSTEM).apply();
             refreshFontTabs.run();
             if (listener != null) {
@@ -172,6 +186,7 @@ public final class TypographyHelper {
         });
 
         dialogBinding.tabFontEditorial.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             settingsSp.edit().putString(KEY_FONT_FAMILY, FONT_EDITORIAL).apply();
             refreshFontTabs.run();
             if (listener != null) {
@@ -180,6 +195,7 @@ public final class TypographyHelper {
         });
 
         dialogBinding.tabFontSerif.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             settingsSp.edit().putString(KEY_FONT_FAMILY, FONT_SERIF).apply();
             refreshFontTabs.run();
             if (listener != null) {
@@ -188,6 +204,7 @@ public final class TypographyHelper {
         });
 
         dialogBinding.tabFontSans.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             settingsSp.edit().putString(KEY_FONT_FAMILY, FONT_SANS).apply();
             refreshFontTabs.run();
             if (listener != null) {

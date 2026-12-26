@@ -151,6 +151,8 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
                 ("btnClearSearch", "clear search button"),
                 ("layoutEmpty", "empty search state view"),
                 ("searchHymnsRanked", "4-tier ranked hymn search"),
+                ("resolveExactHymnJumpMatch", "exact hymn-number keyboard submit jump"),
+                ("hideKeyboardOnScroll", "auto-dismiss keyboard when scrolling list"),
                 ("normalizeEfik", "Efik diacritic normalization"),
             ],
         ),
@@ -161,6 +163,8 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
                 ("btnClearSearch", "clear search button"),
                 ("layoutEmpty", "empty search state view"),
                 ("searchHymnsRanked", "4-tier ranked hymn search"),
+                ("resolveExactHymnJumpMatch", "exact hymn-number keyboard submit jump"),
+                ("hideKeyboardOnScroll", "auto-dismiss keyboard when scrolling list"),
             ],
         ),
         (
@@ -170,7 +174,14 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
                 ("btnClearSearch", "clear search button"),
                 ("layoutEmpty", "empty search state view"),
                 ("handleImportUri", ".acc/.json pack import handler"),
+                ("hideKeyboardOnScroll", "auto-dismiss keyboard when scrolling list"),
                 ("searchHymnsRanked", "ranked hymn search"),
+            ],
+        ),
+        (
+            JAVA_DIR / "TypographyHelper.java",
+            [
+                ("BottomSheetDialog", "live-preview bottom sheet for Aa typography"),
             ],
         ),
         (
@@ -181,6 +192,7 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
                 ("dispatchTouchEvent", "touch dispatch for hymn swipe"),
                 ("btnShare.setOnClickListener", "share or copy hymn action"),
                 ("formatHymnForShare", "clean plain-text hymn share formatting"),
+                ("animatePageTurn", "reduced-motion-aware directional swipe transition"),
                 ("btnBookmark.setOnLongClickListener", "long-press bookmark star -> SavedActivity"),
                 ("btnAa.setOnClickListener", "typography popover"),
             ],
@@ -193,6 +205,7 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
                 ("dispatchTouchEvent", "touch dispatch for hymn swipe"),
                 ("btnShare.setOnClickListener", "share or copy hymn action"),
                 ("formatHymnForShare", "clean plain-text hymn share formatting"),
+                ("animatePageTurn", "reduced-motion-aware directional swipe transition"),
                 ("pdfContainer.getVisibility() == View.VISIBLE", "disable swipe while viewing PDF score"),
                 ("openPdfScoreView", "PDF musical score view toggle"),
                 ("btnBookmark.setOnLongClickListener", "long-press bookmark star -> SavedActivity"),
@@ -244,6 +257,12 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
                 ("com.trust.acc.ZoomableRecyclerView", "zoomable PDF score recycler view"),
                 ('includeFontPadding="false"', "calibrated first-line Crimson Pro spacing"),
                 ("@drawable/ic_share", "consistent custom vector share icon"),
+            ],
+        ),
+        (
+            RES_DIR / "mipmap-anydpi-v26" / "ic_launcher.xml",
+            [
+                ("@drawable/ic_launcher_monochrome", "Android 13+ monochrome themed launcher icon"),
             ],
         ),
     ]
