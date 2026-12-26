@@ -1,6 +1,6 @@
 # A Church Companion (ACC) ☩
 
-[![Release](https://img.shields.io/badge/Release-v1.6.0-8B2635.svg?style=flat-square)](https://github.com/iamkuyik/A-Church-Companion/releases)
+[![Release](https://img.shields.io/badge/Release-v1.7.0-8B2635.svg?style=flat-square)](https://github.com/iamkuyik/A-Church-Companion/releases)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%2B)-2D5D4B.svg?style=flat-square)](https://developer.android.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-D4AF37.svg?style=flat-square)](LICENSE)
 
@@ -81,7 +81,7 @@ python3 tools/build_scores_pack.py --mode both --pdf-source /path/to/pdfs --out-
 
 ## 📜 Documentation & Licensing
 * **[FEATURES.md](FEATURES.md)** — Shipped feature contract & behavior checklist
-* **[CHANGELOG.md](CHANGELOG.md)** — Version history (`v1.0.0` → `v1.6.0`)
+* **[CHANGELOG.md](CHANGELOG.md)** — Version history (`v1.0.0` → `v1.7.0`)
 * **[LICENSE](LICENSE)** — Application source code licensed under the **MIT License**
 * **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)** — Font licenses (SIL OFL-1.1), third-party library attributions, and public-domain content details
 * **[SECURITY.md](SECURITY.md)** — Security practices and vulnerability reporting
