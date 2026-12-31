@@ -16,8 +16,12 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.trust.acc.databinding.ItemPdfPageBinding;
 
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class PdfPageAdapter extends RecyclerView.Adapter<PdfPageAdapter.PageViewHolder> {
 
@@ -27,6 +31,8 @@ public class PdfPageAdapter extends RecyclerView.Adapter<PdfPageAdapter.PageView
     // Single worker matches PdfRendererHelper's synchronized rendering without wasting a second thread
     private final ExecutorService executorService = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final AtomicInteger renderEpoch = new AtomicInteger(0);
+    private final Set<Integer> inFlightPages = Collections.synchronizedSet(new HashSet<>());
     private int screenWidth = 1080;
     private volatile boolean closed = false;
 
@@ -59,9 +65,15 @@ public class PdfPageAdapter extends RecyclerView.Adapter<PdfPageAdapter.PageView
     public void updateScreenWidth(int newWidth) {
         if (!closed && newWidth > 0 && Math.abs(newWidth - this.screenWidth) > 40) {
             this.screenWidth = newWidth;
+            this.renderEpoch.incrementAndGet();
+            this.inFlightPages.clear();
             this.memoryCache.evictAll();
             notifyDataSetChanged();
         }
+    }
+
+    public void evictCache() {
+        memoryCache.evictAll();
     }
 
     @NonNull
@@ -104,31 +116,49 @@ public class PdfPageAdapter extends RecyclerView.Adapter<PdfPageAdapter.PageView
 
         final int pos = position;
         final int targetW = this.screenWidth;
+        final int epoch = this.renderEpoch.get();
+        if (!inFlightPages.add(pos)) {
+            return;
+        }
         executorService.execute(() -> {
-            if (closed) return;
             try {
+                if (closed || epoch != renderEpoch.get()) return;
                 final Bitmap bitmap = helper.renderPage(pos, targetW);
-                if (closed) return;
+                if (closed || epoch != renderEpoch.get()) return;
                 if (bitmap != null) {
                     memoryCache.put(pos, bitmap);
                     mainHandler.post(() -> {
-                        if (!closed && holder.currentPosition == pos) {
+                        if (closed || epoch != renderEpoch.get()) return;
+                        if (holder.currentPosition == pos) {
                             holder.itemView.setMinimumHeight(0);
                             holder.binding.imgPage.setImageBitmap(bitmap);
                             holder.binding.progressLoading.setVisibility(View.GONE);
                             holder.binding.imgPage.setVisibility(View.VISIBLE);
+                        } else if (memoryCache.get(pos) != null) {
+                            notifyItemChanged(pos);
                         }
                     });
                 }
             } catch (Throwable t) {
                 t.printStackTrace();
                 mainHandler.post(() -> {
-                    if (!closed && holder.currentPosition == pos) {
+                    if (!closed && epoch == renderEpoch.get() && holder.currentPosition == pos) {
                         holder.binding.progressLoading.setVisibility(View.GONE);
                     }
                 });
+            } finally {
+                if (epoch == renderEpoch.get()) {
+                    inFlightPages.remove(pos);
+                }
             }
         });
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull PageViewHolder holder) {
+        super.onViewRecycled(holder);
+        holder.currentPosition = -1;
+        holder.binding.imgPage.setImageDrawable(null);
     }
 
     @Override
@@ -143,6 +173,8 @@ public class PdfPageAdapter extends RecyclerView.Adapter<PdfPageAdapter.PageView
     public void close() {
         if (closed) return;
         closed = true;
+        renderEpoch.incrementAndGet();
+        inFlightPages.clear();
         mainHandler.removeCallbacksAndMessages(null);
         memoryCache.evictAll();
         executorService.execute(() -> {

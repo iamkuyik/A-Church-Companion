@@ -411,6 +411,9 @@ public class NewLyricsActivity extends AppCompatActivity {
 						return;
 					}
 					currentPdfAdapter = new PdfPageAdapter(helper, screenWidth);
+					binding.recyclerPdfPages.setItemViewCacheSize(1);
+					binding.recyclerPdfPages.getRecycledViewPool().setMaxRecycledViews(0, 2);
+					binding.recyclerPdfPages.setItemAnimator(null);
 					binding.recyclerPdfPages.setLayoutManager(new LinearLayoutManager(this));
 					binding.recyclerPdfPages.setAdapter(currentPdfAdapter);
 				});
@@ -443,6 +446,28 @@ public class NewLyricsActivity extends AppCompatActivity {
 		boolean nowSaved = SavedManager.toggleSave(this, item, getLegacyHymnId());
 		updateBookmarkIcon();
 		Toast.makeText(this, nowSaved ? "Saved" : "Removed from Saved", Toast.LENGTH_SHORT).show();
+	}
+
+	@Override
+	public void onTrimMemory(int level) {
+		super.onTrimMemory(level);
+		if (level >= TRIM_MEMORY_RUNNING_LOW) {
+			if (!isShowingPdf) {
+				releasePdfAdapter();
+			} else if (currentPdfAdapter != null) {
+				currentPdfAdapter.evictCache();
+			}
+		}
+	}
+
+	@Override
+	public void onLowMemory() {
+		super.onLowMemory();
+		if (!isShowingPdf) {
+			releasePdfAdapter();
+		} else if (currentPdfAdapter != null) {
+			currentPdfAdapter.evictCache();
+		}
 	}
 
 	@Override

@@ -30,6 +30,7 @@ public class ZoomableRecyclerView extends RecyclerView {
     private float lastTouchX;
     private int activePointerId = MotionEvent.INVALID_POINTER_ID;
     private boolean isScaling = false;
+    private boolean resetTouchAnchorAfterScale = false;
 
     private ScaleGestureDetector scaleDetector;
     private GestureDetector gestureDetector;
@@ -56,6 +57,7 @@ public class ZoomableRecyclerView extends RecyclerView {
             @Override
             public boolean onScaleBegin(@NonNull ScaleGestureDetector detector) {
                 isScaling = true;
+                resetTouchAnchorAfterScale = false;
                 scrollRemainderY = 0f;
                 return true;
             }
@@ -81,6 +83,7 @@ public class ZoomableRecyclerView extends RecyclerView {
             @Override
             public void onScaleEnd(@NonNull ScaleGestureDetector detector) {
                 isScaling = false;
+                resetTouchAnchorAfterScale = true;
                 if (scaleFactor <= 1.02f) {
                     resetZoom();
                 }
@@ -125,6 +128,7 @@ public class ZoomableRecyclerView extends RecyclerView {
         translateX = 0f;
         translateY = 0f;
         scrollRemainderY = 0f;
+        resetTouchAnchorAfterScale = false;
         invalidate();
     }
 
@@ -132,18 +136,30 @@ public class ZoomableRecyclerView extends RecyclerView {
         return scaleFactor > 1.02f;
     }
 
-    private void clampTranslations() {
-        int width = getWidth();
-        int height = getHeight();
-        if (width <= 0 || height <= 0 || scaleFactor <= 1.0f) {
-            translateX = 0f;
-            translateY = 0f;
-            return;
+    static float computeClampedTranslation(float candidate, int viewportSize, float scale) {
+        if (viewportSize <= 0 || !Float.isFinite(scale) || scale <= 1.0f || !Float.isFinite(candidate)) {
+            return 0f;
         }
-        float minX = -width * (scaleFactor - 1.0f);
-        float minY = -height * (scaleFactor - 1.0f);
-        translateX = Math.max(minX, Math.min(0f, translateX));
-        translateY = Math.max(minY, Math.min(0f, translateY));
+        float min = -viewportSize * (scale - 1.0f);
+        return Math.max(min, Math.min(0f, candidate));
+    }
+
+    static float[] computePanStep(float currentTranslateX, float touchX, float lastTouchX,
+                                  boolean resetAnchor, int viewportWidth, float scale) {
+        if (!Float.isFinite(touchX)) {
+            return new float[]{computeClampedTranslation(currentTranslateX, viewportWidth, scale), lastTouchX};
+        }
+        if (resetAnchor || !Float.isFinite(lastTouchX)) {
+            return new float[]{computeClampedTranslation(currentTranslateX, viewportWidth, scale), touchX};
+        }
+        float dx = touchX - lastTouchX;
+        float nextTranslate = computeClampedTranslation(currentTranslateX + dx, viewportWidth, scale);
+        return new float[]{nextTranslate, touchX};
+    }
+
+    private void clampTranslations() {
+        translateX = computeClampedTranslation(translateX, getWidth(), scaleFactor);
+        translateY = computeClampedTranslation(translateY, getHeight(), scaleFactor);
     }
 
     @Override
@@ -173,6 +189,7 @@ public class ZoomableRecyclerView extends RecyclerView {
                 final int pointerIndex = ev.getActionIndex();
                 lastTouchX = ev.getX(pointerIndex);
                 activePointerId = ev.getPointerId(pointerIndex);
+                resetTouchAnchorAfterScale = false;
                 scrollRemainderY = 0f;
                 break;
             }
@@ -184,13 +201,15 @@ public class ZoomableRecyclerView extends RecyclerView {
                     final int pointerIndex = ev.findPointerIndex(activePointerId);
                     if (pointerIndex != -1) {
                         final float x = ev.getX(pointerIndex);
-                        final float dx = x - lastTouchX;
-                        if (dx != 0f) {
-                            translateX += dx;
-                            clampTranslations();
+                        float prevTranslateX = translateX;
+                        float[] step = computePanStep(translateX, x, lastTouchX,
+                                resetTouchAnchorAfterScale, getWidth(), scaleFactor);
+                        translateX = step[0];
+                        lastTouchX = step[1];
+                        resetTouchAnchorAfterScale = false;
+                        if (translateX != prevTranslateX) {
                             invalidate();
                         }
-                        lastTouchX = x;
                     }
                 }
                 break;
@@ -199,11 +218,13 @@ public class ZoomableRecyclerView extends RecyclerView {
             case MotionEvent.ACTION_CANCEL: {
                 activePointerId = MotionEvent.INVALID_POINTER_ID;
                 isScaling = false;
+                resetTouchAnchorAfterScale = false;
                 break;
             }
             case MotionEvent.ACTION_POINTER_UP: {
                 final int pointerIndex = ev.getActionIndex();
                 final int pointerId = ev.getPointerId(pointerIndex);
+                resetTouchAnchorAfterScale = true;
                 if (pointerId == activePointerId) {
                     final int newPointerIndex = pointerIndex == 0 ? 1 : 0;
                     if (newPointerIndex < ev.getPointerCount()) {
