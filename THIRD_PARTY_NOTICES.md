@@ -27,7 +27,7 @@ The application source code in this repository is licensed under the **MIT Licen
 ---
 
 ## 3. Open-Source Libraries
-- **AndroidX AppCompat** (`androidx.appcompat:appcompat`) — Apache License 2.0
+- **AndroidX AppCompat & RecyclerView** (`androidx.appcompat:appcompat`, `androidx.recyclerview:recyclerview`) — Apache License 2.0
 - **Material Components for Android** (`com.google.android.material:material`) — Apache License 2.0
 - **Google Gson** (`com.google.code.gson:gson`) — Apache License 2.0
 
