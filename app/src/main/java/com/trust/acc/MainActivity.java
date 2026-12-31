@@ -26,6 +26,7 @@ public class MainActivity extends AppCompatActivity {
 		SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
 		HymnRepository.getInstance(this).preloadAllAsync();
 		AssetUtil.preloadAsync(this);
+		SavedManager.preloadAsync(this);
 		initialize();
 	}
 

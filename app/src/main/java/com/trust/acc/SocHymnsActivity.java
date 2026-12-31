@@ -22,6 +22,7 @@ import com.trust.acc.databinding.SocHymnsBinding;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class SocHymnsActivity extends AppCompatActivity {
 
@@ -33,6 +34,9 @@ public class SocHymnsActivity extends AppCompatActivity {
 
 	private final Handler searchHandler = new Handler(Looper.getMainLooper());
 	private Runnable pendingSearch;
+	private long loadedCatalogVersion = -1L;
+	private boolean hasLoadedOnce = false;
+	private final AtomicInteger searchSeq = new AtomicInteger(0);
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -48,11 +52,15 @@ public class SocHymnsActivity extends AppCompatActivity {
 	protected void onResume() {
 		super.onResume();
 		SystemBarUtil.updateSystemBarAppearance(this);
-		loadHymnsAsync();
+		long currentVersion = HymnRepository.getInstance(getApplicationContext()).getCatalogVersion();
+		if (!hasLoadedOnce || loadedCatalogVersion != currentVersion) {
+			loadHymnsAsync();
+		}
 	}
 
 	@Override
 	protected void onDestroy() {
+		searchSeq.incrementAndGet();
 		if (pendingSearch != null) {
 			searchHandler.removeCallbacks(pendingSearch);
 		}
@@ -145,11 +153,14 @@ public class SocHymnsActivity extends AppCompatActivity {
 
 	private void loadHymnsAsync() {
 		AccApplication.ioExecutor().execute(() -> {
-			ArrayList<HashMap<String, Object>> loaded =
-					HymnRepository.getInstance(getApplicationContext()).getHymns(HymnRepository.CATEGORY_SOC);
+			HymnRepository repo = HymnRepository.getInstance(getApplicationContext());
+			final long version = repo.getCatalogVersion();
+			final ArrayList<HashMap<String, Object>> loaded = repo.getHymns(HymnRepository.CATEGORY_SOC);
 			runOnUiThread(() -> {
 				if (isFinishing() || isDestroyed()) return;
 				search_backup = loaded;
+				loadedCatalogVersion = version;
+				hasLoadedOnce = true;
 				String currentQuery = binding.etSearch.getText() != null ? binding.etSearch.getText().toString() : "";
 				applyFilter(currentQuery);
 			});
@@ -157,12 +168,29 @@ public class SocHymnsActivity extends AppCompatActivity {
 	}
 
 	private void applyFilter(String rawQuery) {
+		final String safeQuery = rawQuery != null ? rawQuery : "";
+		final boolean hasQuery = !safeQuery.trim().isEmpty();
+		final int seq = searchSeq.incrementAndGet();
+		if (!hasQuery) {
+			updateFilteredResults(search_backup, false);
+			return;
+		}
+		final ArrayList<HashMap<String, Object>> source = search_backup;
+		AccApplication.ioExecutor().execute(() -> {
+			final ArrayList<HashMap<String, Object>> filtered = HymnRepository.searchHymnsRanked(source, safeQuery);
+			runOnUiThread(() -> {
+				if (isFinishing() || isDestroyed() || seq != searchSeq.get()) return;
+				updateFilteredResults(filtered, true);
+			});
+		});
+	}
+
+	private void updateFilteredResults(ArrayList<HashMap<String, Object>> filtered, boolean hasQuery) {
 		listmap.clear();
-		listmap.addAll(HymnRepository.searchHymnsRanked(search_backup, rawQuery));
+		listmap.addAll(filtered);
 		if (adapter != null) {
 			adapter.notifyDataSetChanged();
 		}
-		boolean hasQuery = rawQuery != null && !rawQuery.trim().isEmpty();
 		binding.btnClearSearch.setVisibility(hasQuery ? View.VISIBLE : View.GONE);
 		boolean isEmpty = listmap.isEmpty() && !search_backup.isEmpty();
 		binding.layoutEmpty.setVisibility(isEmpty ? View.VISIBLE : View.GONE);

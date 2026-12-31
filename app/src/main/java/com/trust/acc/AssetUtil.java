@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.regex.Pattern;
 
@@ -46,24 +47,34 @@ public final class AssetUtil {
     private static volatile ArrayList<HashMap<String, Object>> cachedBibleBooks = null;
     private static final Object BOOKS_LOCK = new Object();
     private static final ReentrantReadWriteLock DB_LOCK = new ReentrantReadWriteLock();
+    private static final AtomicBoolean PRELOAD_STARTED = new AtomicBoolean(false);
 
     private AssetUtil() {}
+
+    static Set<String> peekAvailableColumns() {
+        return cachedAvailableColumns;
+    }
 
     /**
      * Warms the bible_index.json cache and extracts/opens the SQLite Bible database
      * asynchronously on startup without blocking the UI thread.
      */
     public static void preloadAsync(Context context) {
-        if (context == null) return;
+        if (context == null || !PRELOAD_STARTED.compareAndSet(false, true)) return;
         final Context appContext = context.getApplicationContext();
         AccApplication.ioExecutor().execute(() -> {
             try {
                 getCachedBibleBooks(appContext);
             } catch (Exception ignored) {}
+            SQLiteDatabase existing = cachedBibleDb;
+            if (existing != null && existing.isOpen() && cachedAvailableColumns != null) {
+                return;
+            }
             DB_LOCK.writeLock().lock();
             try {
                 ensureBibleDatabaseLocked(appContext);
             } catch (Exception ignored) {
+                PRELOAD_STARTED.set(false);
             } finally {
                 DB_LOCK.writeLock().unlock();
             }
@@ -444,14 +455,17 @@ public final class AssetUtil {
      */
     public static ArrayList<HashMap<String, Object>> getChapterVerses(Context context, int targetBook, int targetChapter) throws Exception {
         DB_LOCK.readLock().lock();
+        boolean hasReadLock = true;
         try {
             SQLiteDatabase db = cachedBibleDb;
             if (db == null || !db.isOpen() || cachedAvailableColumns == null) {
                 DB_LOCK.readLock().unlock();
+                hasReadLock = false;
                 DB_LOCK.writeLock().lock();
                 try {
                     db = ensureBibleDatabaseLocked(context);
                     DB_LOCK.readLock().lock();
+                    hasReadLock = true;
                 } finally {
                     DB_LOCK.writeLock().unlock();
                 }
@@ -497,7 +511,9 @@ public final class AssetUtil {
             }
             return verses;
         } finally {
-            DB_LOCK.readLock().unlock();
+            if (hasReadLock) {
+                DB_LOCK.readLock().unlock();
+            }
         }
     }
 
@@ -512,7 +528,6 @@ public final class AssetUtil {
                     cachedBibleDb.close();
                 } catch (Exception ignored) {}
                 cachedBibleDb = null;
-                cachedAvailableColumns = null;
             }
         } finally {
             DB_LOCK.writeLock().unlock();
