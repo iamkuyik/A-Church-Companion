@@ -1,6 +1,7 @@
 package com.trust.acc;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -29,6 +30,8 @@ public class LyricsActivity extends AppCompatActivity {
 
 	private static final String STATE_HYMN_INDEX = "state_hymn_index";
 	private static final String STATE_SCROLL_Y = "state_scroll_y";
+	private static final String STATE_HYMN_TITLE = "state_hymn_title";
+	private static final String STATE_HYMN_LYRICS = "state_hymn_lyrics";
 	private static final Pattern STANZA_NUM_PATTERN = Pattern.compile("^\\d+\\.$");
 
 	private LyricsBinding binding;
@@ -41,6 +44,7 @@ public class LyricsActivity extends AppCompatActivity {
 	private String currentRawTitle = "";
 	private String currentRawLyrics = "";
 	private GestureDetector gestureDetector;
+	private Dialog activeDialog;
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -57,6 +61,8 @@ public class LyricsActivity extends AppCompatActivity {
 	protected void onSaveInstanceState(@NonNull Bundle outState) {
 		super.onSaveInstanceState(outState);
 		outState.putInt(STATE_HYMN_INDEX, currentHymnIndex);
+		outState.putString(STATE_HYMN_TITLE, currentRawTitle);
+		outState.putString(STATE_HYMN_LYRICS, currentRawLyrics);
 		if (binding != null) {
 			outState.putInt(STATE_SCROLL_Y, binding.vscroll1.getScrollY());
 		}
@@ -68,6 +74,19 @@ public class LyricsActivity extends AppCompatActivity {
 		SystemBarUtil.updateSystemBarAppearance(this);
 		applyTypographyPreferences();
 		updateBookmarkIcon();
+	}
+
+	@Override
+	protected void onDestroy() {
+		dismissActiveDialog();
+		super.onDestroy();
+	}
+
+	private void dismissActiveDialog() {
+		if (activeDialog != null && activeDialog.isShowing()) {
+			try { activeDialog.dismiss(); } catch (Exception ignored) {}
+		}
+		activeDialog = null;
 	}
 
 	private void initialize() {
@@ -122,7 +141,8 @@ public class LyricsActivity extends AppCompatActivity {
 	}
 
 	private void showTypographyPopover() {
-		TypographyHelper.showTypographyDialog(this, (int) size, new TypographyHelper.OnTypographyChangeListener() {
+		dismissActiveDialog();
+		activeDialog = TypographyHelper.showTypographyDialog(this, (int) size, new TypographyHelper.OnTypographyChangeListener() {
 			@Override
 			public void onFontSizeChanged(int newSizeSp) {
 				size = newSizeSp;
@@ -146,7 +166,8 @@ public class LyricsActivity extends AppCompatActivity {
 		if (title.isEmpty() && lyrics.isEmpty()) return;
 		final String formatted = formatHymnForShare(title, lyrics);
 		String[] options = new String[]{"Share Hymn", "Copy Lyrics"};
-		new AlertDialog.Builder(this)
+		dismissActiveDialog();
+		activeDialog = new AlertDialog.Builder(this)
 				.setTitle(title.isEmpty() ? "Hymn" : title)
 				.setItems(options, (dialog, which) -> {
 					if (which == 0) {
@@ -205,20 +226,25 @@ public class LyricsActivity extends AppCompatActivity {
 		}
 		final int restoredIndex = savedInstanceState != null ? savedInstanceState.getInt(STATE_HYMN_INDEX, -1) : -1;
 		final int restoredScrollY = savedInstanceState != null ? savedInstanceState.getInt(STATE_SCROLL_Y, 0) : 0;
+		final String restoredTitle = savedInstanceState != null ? savedInstanceState.getString(STATE_HYMN_TITLE, "") : "";
+		final String restoredLyrics = savedInstanceState != null ? savedInstanceState.getString(STATE_HYMN_LYRICS, "") : "";
 
 		applyTypographyPreferences();
 
-		// Render passed hymn immediately so screen opens with zero latency
-		if (restoredIndex == -1) {
+		// Always render immediately (from saved state or intent fallback) so theme switches never flash blank/dummy text
+		if (savedInstanceState != null && !restoredTitle.isEmpty()) {
+			currentRawTitle = restoredTitle;
+			currentRawLyrics = restoredLyrics;
+		} else {
 			currentRawTitle = passedTitle != null ? passedTitle : "Hymn";
 			currentRawLyrics = passedLyrics != null ? passedLyrics : "";
-			binding.tvTitle.setText(currentRawTitle);
-			binding.headerTitle.setText(currentRawTitle);
-			binding.tvLyrics.setText(formatHymnLyrics(this, currentRawLyrics));
-			updateBookmarkIcon();
-			if (restoredScrollY > 0) {
-				binding.vscroll1.post(() -> binding.vscroll1.scrollTo(0, restoredScrollY));
-			}
+		}
+		binding.tvTitle.setText(currentRawTitle);
+		binding.headerTitle.setText(currentRawTitle);
+		binding.tvLyrics.setText(formatHymnLyrics(this, currentRawLyrics));
+		updateBookmarkIcon();
+		if (restoredScrollY > 0) {
+			binding.vscroll1.post(() -> binding.vscroll1.scrollTo(0, restoredScrollY));
 		}
 
 		// Load full hymnal asynchronously for horizontal swipe navigation & state restoration
@@ -246,7 +272,7 @@ public class LyricsActivity extends AppCompatActivity {
 				masterHymns = loaded;
 				if (finalIdx != -1) {
 					currentHymnIndex = finalIdx;
-					if (restoredIndex != -1) {
+					if (restoredIndex != -1 && restoredTitle.isEmpty()) {
 						displayHymn(finalIdx);
 						if (restoredScrollY > 0) {
 							binding.vscroll1.post(() -> binding.vscroll1.scrollTo(0, restoredScrollY));

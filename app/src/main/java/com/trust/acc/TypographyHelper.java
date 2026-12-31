@@ -59,7 +59,7 @@ public final class TypographyHelper {
         }
     }
 
-    public static void showTypographyDialog(
+    public static BottomSheetDialog showTypographyDialog(
             final Activity activity,
             final int currentSizeSp,
             final OnTypographyChangeListener listener) {
@@ -246,5 +246,6 @@ public final class TypographyHelper {
         dialogBinding.btnTypographyDone.setOnClickListener(v -> dialog.dismiss());
 
         dialog.show();
+        return dialog;
     }
 }

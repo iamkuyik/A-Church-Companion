@@ -15,6 +15,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.trust.acc.databinding.EfikHymnRowBinding;
@@ -25,6 +26,8 @@ import java.util.HashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class SocHymnsActivity extends AppCompatActivity {
+
+	private static final String STATE_NUMBER_MODE = "state_number_mode";
 
 	private SocHymnsBinding binding;
 
@@ -45,7 +48,19 @@ public class SocHymnsActivity extends AppCompatActivity {
 		setContentView(binding.getRoot());
 		SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
 		initialize();
+		if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_NUMBER_MODE, false)) {
+			binding.btnKeypadMode.setText("ABC");
+			binding.etSearch.setInputType(InputType.TYPE_CLASS_NUMBER);
+		}
 		initializeLogic();
+	}
+
+	@Override
+	protected void onSaveInstanceState(@NonNull Bundle outState) {
+		super.onSaveInstanceState(outState);
+		if (binding != null) {
+			outState.putBoolean(STATE_NUMBER_MODE, "ABC".equals(binding.btnKeypadMode.getText().toString()));
+		}
 	}
 
 	@Override

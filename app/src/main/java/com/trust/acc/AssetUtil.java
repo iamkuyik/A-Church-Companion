@@ -239,7 +239,7 @@ public final class AssetUtil {
             while (c.moveToNext()) {
                 String name = c.getString(1);
                 if (name != null) {
-                    cols.add(name.toLowerCase());
+                    cols.add(name.toLowerCase(java.util.Locale.ROOT));
                 }
             }
         } catch (Exception ignored) {}
@@ -263,7 +263,7 @@ public final class AssetUtil {
                 DB_LOCK.writeLock().unlock();
             }
         }
-        return cols != null && cols.contains(columnId.toLowerCase());
+        return cols != null && cols.contains(columnId.toLowerCase(java.util.Locale.ROOT));
     }
 
     private static final String[] REQUIRED_VERSE_COLUMNS = {"book", "chapter", "verse", "efi", "kjv", "bbe"};

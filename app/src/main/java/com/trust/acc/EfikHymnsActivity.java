@@ -15,6 +15,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.trust.acc.databinding.EfikHymnRowBinding;
@@ -30,6 +31,7 @@ import java.util.regex.Pattern;
 
 public class EfikHymnsActivity extends AppCompatActivity {
 
+	private static final String STATE_NUMBER_MODE = "state_number_mode";
 	private static final Pattern DIACRITICS_PATTERN = Pattern.compile("\\p{M}");
 	public static final Pattern HYMN_NUM_PATTERN = Pattern.compile("^([0-9]+[a-zA-Z]?)\\.\\s*(.*)$");
 
@@ -52,7 +54,19 @@ public class EfikHymnsActivity extends AppCompatActivity {
 		setContentView(binding.getRoot());
 		SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
 		initialize();
+		if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_NUMBER_MODE, false)) {
+			binding.btnKeypadMode.setText("ABC");
+			binding.etSearch.setInputType(InputType.TYPE_CLASS_NUMBER);
+		}
 		initializeLogic();
+	}
+
+	@Override
+	protected void onSaveInstanceState(@NonNull Bundle outState) {
+		super.onSaveInstanceState(outState);
+		if (binding != null) {
+			outState.putBoolean(STATE_NUMBER_MODE, "ABC".equals(binding.btnKeypadMode.getText().toString()));
+		}
 	}
 
 	@Override
