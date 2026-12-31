@@ -11,15 +11,38 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class SavedManager {
     private static final String PREF_NAME = "saved_prefs";
     private static final String KEY_ITEMS = "saved_items_json";
     private static final Gson GSON = new Gson();
     private static final Type LIST_TYPE = new TypeToken<ArrayList<Item>>() {}.getType();
+    private static final AtomicBoolean PRELOAD_STARTED = new AtomicBoolean(false);
+    private static final ExecutorService SAVE_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "acc-saved-writer");
+        t.setDaemon(true);
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        return t;
+    });
 
     private static ArrayList<Item> sCachedItems = null;
     private static final HashSet<String> sCachedIds = new HashSet<>();
+
+    /**
+     * Warms saved bookmarks off the UI thread once per process so first bookmark check is instant.
+     */
+    public static void preloadAsync(Context context) {
+        if (context == null || !PRELOAD_STARTED.compareAndSet(false, true)) return;
+        final Context appCtx = context.getApplicationContext();
+        AccApplication.ioExecutor().execute(() -> {
+            try {
+                ensureLoaded(appCtx);
+            } catch (Exception ignored) {}
+        });
+    }
 
     public static class Item {
         public String id;
@@ -158,7 +181,11 @@ public class SavedManager {
     }
 
     private static void saveList(Context context, List<Item> list) {
-        SharedPreferences sp = context.getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-        sp.edit().putString(KEY_ITEMS, GSON.toJson(list)).apply();
+        final Context appCtx = context.getApplicationContext();
+        final ArrayList<Item> snapshot = new ArrayList<>(list);
+        SAVE_EXECUTOR.execute(() -> {
+            SharedPreferences sp = appCtx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+            sp.edit().putString(KEY_ITEMS, GSON.toJson(snapshot)).apply();
+        });
     }
 }

@@ -34,6 +34,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -64,6 +66,10 @@ public class HymnRepository {
     private final Context mContext;
     private final Gson mGson = new Gson();
 
+    private final Object mPdfCacheLock = new Object();
+    private final AtomicBoolean mPreloadStarted = new AtomicBoolean(false);
+    private final AtomicLong mCatalogVersion = new AtomicLong(0L);
+    private HashMap<String, ArrayList<HashMap<String, Object>>> mCustomHymnsCache = null;
     private final Map<String, ArrayList<HashMap<String, Object>>> mMergedCache = new HashMap<>();
     private volatile Set<String> mImportedPdfCache = null;
     private volatile Set<String> mAssetPdfCache = null;
@@ -84,10 +90,15 @@ public class HymnRepository {
         ensureDirectories();
     }
 
+    public long getCatalogVersion() {
+        return mCatalogVersion.get();
+    }
+
     /**
      * Warms all three hymnal caches and PDF score index in the background on startup so first open is instant.
      */
     public void preloadAllAsync() {
+        if (!mPreloadStarted.compareAndSet(false, true)) return;
         AccApplication.ioExecutor().execute(() -> {
             try {
                 sweepStaleStagingDirectories();
@@ -96,7 +107,9 @@ public class HymnRepository {
                 getHymns(CATEGORY_SOC);
                 getHymns(CATEGORY_EFIK);
                 getHymns(CATEGORY_NEW);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+                mPreloadStarted.set(false);
+            }
         });
     }
 
@@ -249,27 +262,37 @@ public class HymnRepository {
         return pdfName;
     }
 
+    private Set<String> scanImportedPdfSet() {
+        Set<String> found = new HashSet<>();
+        File scoresDir = new File(mContext.getFilesDir(), SCORES_DIR);
+        File[] files = scoresDir.listFiles();
+        if (files != null) {
+            for (File f : files) {
+                String name = f.getName();
+                if (f.isFile() && f.length() > 0 && name.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+                    found.add(name);
+                }
+            }
+        }
+        return Collections.unmodifiableSet(found);
+    }
+
+    private void rebuildImportedPdfCache() {
+        synchronized (mPdfCacheLock) {
+            mImportedPdfCache = scanImportedPdfSet();
+        }
+    }
+
     private Set<String> getImportedPdfSet() {
         Set<String> cached = mImportedPdfCache;
         if (cached != null) {
             return cached;
         }
-        synchronized (this) {
+        synchronized (mPdfCacheLock) {
             if (mImportedPdfCache != null) {
                 return mImportedPdfCache;
             }
-            Set<String> found = new HashSet<>();
-            File scoresDir = new File(mContext.getFilesDir(), SCORES_DIR);
-            File[] files = scoresDir.listFiles();
-            if (files != null) {
-                for (File f : files) {
-                    String name = f.getName();
-                    if (f.isFile() && f.length() > 0 && name.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-                        found.add(name);
-                    }
-                }
-            }
-            mImportedPdfCache = java.util.Collections.unmodifiableSet(found);
+            mImportedPdfCache = scanImportedPdfSet();
             return mImportedPdfCache;
         }
     }
@@ -279,7 +302,7 @@ public class HymnRepository {
         if (cached != null) {
             return cached;
         }
-        synchronized (this) {
+        synchronized (mPdfCacheLock) {
             if (mAssetPdfCache != null) {
                 return mAssetPdfCache;
             }
@@ -294,7 +317,7 @@ public class HymnRepository {
                     }
                 }
             } catch (IOException ignored) {}
-            mAssetPdfCache = java.util.Collections.unmodifiableSet(found);
+            mAssetPdfCache = Collections.unmodifiableSet(found);
             return mAssetPdfCache;
         }
     }
@@ -626,10 +649,10 @@ public class HymnRepository {
             assetName = "new_hymns.json";
         }
 
-        try {
-            String json = AssetUtil.loadAssetString(mContext, assetName);
+        try (InputStreamReader reader = new InputStreamReader(
+                mContext.getAssets().open(assetName), StandardCharsets.UTF_8)) {
             Type listType = new TypeToken<ArrayList<HashMap<String, Object>>>() {}.getType();
-            ArrayList<HashMap<String, Object>> list = mGson.fromJson(json, listType);
+            ArrayList<HashMap<String, Object>> list = mGson.fromJson(reader, listType);
             return list != null ? list : new ArrayList<>();
         } catch (Exception e) {
             Log.e(TAG, "Error loading base hymns for " + category, e);
@@ -637,7 +660,7 @@ public class HymnRepository {
         }
     }
 
-    private HashMap<String, ArrayList<HashMap<String, Object>>> readAllCustomHymns() throws IOException {
+    private HashMap<String, ArrayList<HashMap<String, Object>>> readAllCustomHymnsFromDisk() throws IOException {
         File file = new File(mContext.getFilesDir(), CUSTOM_HYMNS_FILE);
         if (!file.exists()) {
             return new HashMap<>();
@@ -651,12 +674,26 @@ public class HymnRepository {
         }
     }
 
+    private HashMap<String, ArrayList<HashMap<String, Object>>> readAllCustomHymns() throws IOException {
+        if (mCustomHymnsCache != null) {
+            return mCustomHymnsCache;
+        }
+        HashMap<String, ArrayList<HashMap<String, Object>>> loaded = readAllCustomHymnsFromDisk();
+        mCustomHymnsCache = loaded;
+        return loaded;
+    }
+
     public synchronized ArrayList<HashMap<String, Object>> loadCustomHymns(String category) {
         category = sanitizeCategory(category, CATEGORY_NEW);
         try {
             HashMap<String, ArrayList<HashMap<String, Object>>> store = readAllCustomHymns();
             ArrayList<HashMap<String, Object>> list = store.get(category);
-            return list != null ? list : new ArrayList<>();
+            if (list == null) return new ArrayList<>();
+            ArrayList<HashMap<String, Object>> copy = new ArrayList<>(list.size());
+            for (HashMap<String, Object> item : list) {
+                copy.add(item != null ? new HashMap<>(item) : new HashMap<>());
+            }
+            return copy;
         } catch (Exception e) {
             Log.e(TAG, "Error loading custom hymns", e);
             return new ArrayList<>();
@@ -672,9 +709,11 @@ public class HymnRepository {
         File file = new File(mContext.getFilesDir(), CUSTOM_HYMNS_FILE);
         HashMap<String, ArrayList<HashMap<String, Object>>> store;
 
-        if (file.exists()) {
+        if (mCustomHymnsCache != null) {
+            store = new HashMap<>(mCustomHymnsCache);
+        } else if (file.exists()) {
             try {
-                store = readAllCustomHymns();
+                store = readAllCustomHymnsFromDisk();
             } catch (IOException e) {
                 Log.e(TAG, "Refusing to silently overwrite unreadable custom_hymns.json; backing up first", e);
                 File backup = new File(mContext.getFilesDir(), CUSTOM_HYMNS_FILE + ".corrupt.bak");
@@ -726,9 +765,11 @@ public class HymnRepository {
             }
             if (replaced) {
                 if (backupFile.exists()) backupFile.delete();
+                mCustomHymnsCache = store;
                 for (String cat : touchedCategories) {
                     mMergedCache.remove(cat);
                 }
+                mCatalogVersion.incrementAndGet();
             }
             return replaced;
         } catch (IOException e) {
@@ -1219,7 +1260,10 @@ public class HymnRepository {
                         savedScores++;
                     }
                 }
-                mImportedPdfCache = null;
+                rebuildImportedPdfCache();
+                if (savedScores > 0) {
+                    mCatalogVersion.incrementAndGet();
+                }
                 if (savedScores < attemptedScores) {
                     return new ImportResult(false, "Failed saving one or more musical score files. Please check available storage and try again.");
                 }
@@ -1499,7 +1543,8 @@ public class HymnRepository {
                 f.delete();
             }
         }
-        mImportedPdfCache = null;
+        rebuildImportedPdfCache();
+        mCatalogVersion.incrementAndGet();
         AssetUtil.resetImportedBibleDatabase(mContext);
     }
 
@@ -1523,6 +1568,6 @@ public class HymnRepository {
                 }
             }
         }
-        mImportedPdfCache = null;
+        rebuildImportedPdfCache();
     }
 }

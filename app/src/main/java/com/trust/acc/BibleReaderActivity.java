@@ -79,6 +79,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 	private final ExecutorService chapterExecutor = Executors.newSingleThreadExecutor();
 	private final AtomicInteger loadSequence = new AtomicInteger(0);
+	private java.util.List<BibleVersion> availableVersions = java.util.Collections.emptyList();
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -336,8 +337,12 @@ public class BibleReaderActivity extends AppCompatActivity {
 		}
 	}
 
+	private List<BibleVersion> getAvailableVersions() {
+		return !availableVersions.isEmpty() ? availableVersions : BibleVersion.getSupportedVersionsCached();
+	}
+
 	private String pickAlternateVersion(String excludeId) {
-		for (BibleVersion v : BibleVersion.getSupportedVersions(this)) {
+		for (BibleVersion v : getAvailableVersions()) {
 			if (!v.id.equalsIgnoreCase(excludeId)) return v.id;
 		}
 		return "kjv";
@@ -407,11 +412,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 	 * so readers can jump directly to any chapter in the current book.
 	 */
 	private void showChapterJumpDialog() {
-		int bookId = parseBookId();
-		int chapters = AssetUtil.getBookChapterCount(this, bookId);
-		if (chapters > 0) {
-			totalChaptersInBook = chapters;
-			updateChapterNavUi();
+		if (totalChaptersInBook <= 0) {
+			return;
 		}
 
 		final Typeface serifFace = ResourcesCompat.getFont(this, R.font.crimson_pro);
@@ -551,7 +553,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 			dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
 		}
 
-		final List<BibleVersion> allVersions = BibleVersion.getSupportedVersions(this);
+		final List<BibleVersion> allVersions = getAvailableVersions();
 		final Typeface serifFace = ResourcesCompat.getFont(this, R.font.crimson_pro);
 		final Typeface monoFace = ResourcesCompat.getFont(this, R.font.jetbrains_mono);
 
@@ -848,11 +850,12 @@ public class BibleReaderActivity extends AppCompatActivity {
 				int targetBook = parseBookId();
 				final ArrayList<HashMap<String, Object>> tempMap =
 						AssetUtil.getChapterVerses(appCtx, targetBook, requestedChapter);
+				final List<BibleVersion> resolvedVersions = BibleVersion.getSupportedVersions(appCtx);
 				final String resolvedSingleId = BibleVersion.getById(appCtx, activeVersionId).id;
 				final String resolvedPrimaryId = BibleVersion.getById(appCtx, parallelPrimaryId).id;
 				String resolvedSecId = BibleVersion.getById(appCtx, parallelSecondaryId).id;
 				if (resolvedPrimaryId.equalsIgnoreCase(resolvedSecId)) {
-					for (BibleVersion v : BibleVersion.getSupportedVersions(appCtx)) {
+					for (BibleVersion v : resolvedVersions) {
 						if (!v.id.equalsIgnoreCase(resolvedPrimaryId)) {
 							resolvedSecId = v.id;
 							break;
@@ -863,6 +866,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 				runOnUiThread(() -> {
 					if (isFinishing() || isDestroyed() || seq != loadSequence.get()) return;
+					availableVersions = resolvedVersions;
 					if (!resolvedSingleId.equals(activeVersionId)
 							|| !resolvedPrimaryId.equals(parallelPrimaryId)
 							|| !finalSecondaryId.equals(parallelSecondaryId)) {
@@ -1012,7 +1016,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		Typeface serifFace = TypographyHelper.getReadingTypeface(this);
 		Typeface monoFace = ResourcesCompat.getFont(this, R.font.jetbrains_mono);
 
-		List<BibleVersion> versions = BibleVersion.getSupportedVersions(this);
+		List<BibleVersion> versions = getAvailableVersions();
 		for (BibleVersion v : versions) {
 			TextView label = new TextView(this);
 			label.setText(v.name.toUpperCase(Locale.ROOT) + " (" + v.language.toUpperCase(Locale.ROOT) + ")");

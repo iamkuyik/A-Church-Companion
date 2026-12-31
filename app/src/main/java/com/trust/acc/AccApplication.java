@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatDelegate;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Application entry point ensuring saved liturgical theme preferences apply on every
@@ -14,7 +15,16 @@ import java.util.concurrent.Executors;
  */
 public class AccApplication extends Application {
 
-    private static final ExecutorService IO_EXECUTOR = Executors.newFixedThreadPool(2);
+    private static final AtomicInteger IO_THREAD_COUNTER = new AtomicInteger(1);
+    private static final ExecutorService IO_EXECUTOR = Executors.newFixedThreadPool(
+            Math.max(3, Math.min(4, Runtime.getRuntime().availableProcessors())),
+            runnable -> {
+                Thread t = new Thread(runnable, "acc-io-" + IO_THREAD_COUNTER.getAndIncrement());
+                t.setDaemon(true);
+                t.setPriority(Thread.NORM_PRIORITY - 1);
+                return t;
+            }
+    );
 
     @Override
     public void onCreate() {

@@ -65,6 +65,22 @@ public class BibleVersion {
         return active.isEmpty() ? ALL_KNOWN_VERSIONS : active;
     }
 
+    /**
+     * Returns supported translations using only already-cached schema columns (zero locking, zero I/O)
+     * so UI-thread dialogs never stall behind DB extraction or write locks.
+     */
+    static List<BibleVersion> getSupportedVersionsCached() {
+        java.util.Set<String> cols = AssetUtil.peekAvailableColumns();
+        if (cols == null) return ALL_KNOWN_VERSIONS;
+        List<BibleVersion> active = new ArrayList<>(ALL_KNOWN_VERSIONS.size());
+        for (BibleVersion v : ALL_KNOWN_VERSIONS) {
+            if (cols.contains(v.id)) {
+                active.add(v);
+            }
+        }
+        return active.isEmpty() ? ALL_KNOWN_VERSIONS : active;
+    }
+
     public static List<BibleVersion> getSupportedVersions() {
         return ALL_KNOWN_VERSIONS;
     }
