@@ -9,6 +9,7 @@
 
 	<!-- Editorial Top Bar -->
 	<LinearLayout
+		android:id="@+id/top_bar"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:orientation="horizontal"
@@ -67,8 +68,8 @@
 		android:id="@+id/gridview1"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		android:paddingStart="12dp"
-		android:paddingEnd="12dp"
+		android:paddingStart="@dimen/home_horizontal_padding"
+		android:paddingEnd="@dimen/home_horizontal_padding"
 		android:paddingTop="16dp"
 		android:paddingBottom="24dp"
 		android:clipToPadding="false"

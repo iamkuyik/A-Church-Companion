@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?android:attr/selectableItemBackground"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="60dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/home_horizontal_padding"
+        android:paddingVertical="10dp">
+
+        <FrameLayout
+            android:id="@+id/medallion_bg"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/bg_medallion_circle">
+
+            <ImageView
+                android:id="@+id/iv_row_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_music_note"
+                app:tint="@color/colorAntiqueGold" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="10dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_qj_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="@font/crimson_pro"
+                android:includeFontPadding="false"
+                android:maxLines="2"
+                android:textColor="@color/colorTextPrimary"
+                android:textSize="16.5sp"
+                android:textStyle="bold"
+                tools:text="409. Amazing Grace" />
+
+            <TextView
+                android:id="@+id/tv_qj_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:maxLines="1"
+                android:textColor="@color/colorTextSecondary"
+                android:textSize="12.5sp"
+                tools:text="Songs of the Church" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_qj_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_count_badge"
+            android:fontFamily="@font/jetbrains_mono"
+            android:letterSpacing="0.06"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="4dp"
+            android:textColor="@color/colorTextSecondary"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            tools:text="SoC" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginHorizontal="@dimen/home_horizontal_padding"
+        android:background="@color/colorDivider" />
+</LinearLayout>

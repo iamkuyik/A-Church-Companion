@@ -14,13 +14,15 @@
 		android:layout_height="wrap_content"
 		android:orientation="horizontal"
 		android:gravity="center_vertical"
-		android:paddingHorizontal="20dp"
+		android:paddingHorizontal="@dimen/home_horizontal_padding"
 		android:paddingVertical="14dp">
 
 		<!-- Strictly aligned Hymn Number (monospace gold) -->
 		<TextView
 			android:id="@+id/tv_num"
-			android:layout_width="44dp"
+			android:layout_width="wrap_content"
+			android:minWidth="48dp"
+			android:layout_marginEnd="6dp"
 			android:layout_height="wrap_content"
 			android:focusable="false"
 			android:fontFamily="@font/jetbrains_mono"
@@ -76,6 +78,6 @@
 	<View
 		android:layout_width="match_parent"
 		android:layout_height="1dp"
-		android:layout_marginHorizontal="20dp"
-		android:background="@color/colorCardBorder" />
+		android:layout_marginHorizontal="@dimen/home_horizontal_padding"
+		android:background="@color/colorDivider" />
 </LinearLayout>

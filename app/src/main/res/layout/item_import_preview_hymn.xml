@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:ellipsize="end"
-            android:fontFamily="serif"
+            android:fontFamily="@font/crimson_pro"
             android:maxLines="1"
             android:text="15. Abasi Ayaya"
             android:textColor="@color/colorTextPrimary"
@@ -47,7 +47,7 @@
             android:paddingVertical="2dp"
             android:text="NEW"
             android:textColor="@color/colorSpineEmerald"
-            android:textSize="10sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
     </LinearLayout>
@@ -58,7 +58,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="3dp"
         android:ellipsize="end"
-        android:fontFamily="serif"
+        android:fontFamily="@font/crimson_pro"
         android:maxLines="2"
         android:text="Sample lyric snippet from the first verse..."
         android:textColor="@color/colorTextSecondary"

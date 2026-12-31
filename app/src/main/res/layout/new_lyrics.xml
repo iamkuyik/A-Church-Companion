@@ -9,6 +9,7 @@
 
 	<!-- Editorial Top Bar -->
 	<LinearLayout
+		android:id="@+id/top_bar"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:orientation="horizontal"
@@ -63,7 +64,7 @@
 			android:layout_width="48dp"
 			android:layout_height="48dp"
 			android:gravity="center"
-			android:background="@drawable/bg_search_bar"
+			android:background="?android:attr/selectableItemBackgroundBorderless"
 			android:fontFamily="@font/crimson_pro"
 			android:contentDescription="Typography and theme settings"
 			android:text="Aa"
@@ -109,7 +110,7 @@
 			android:layout_height="wrap_content"
 			android:minHeight="48dp"
 			android:text="VIEW MUSICAL SCORE"
-			android:textSize="11sp"
+			android:textSize="12sp"
 			android:letterSpacing="0.08"
 			android:textColor="@color/colorAntiqueGold"
 			android:fontFamily="@font/jetbrains_mono"
@@ -148,6 +149,7 @@
 		android:layout_width="match_parent"
 		android:layout_height="0dp"
 		android:layout_weight="1"
+		android:clipToPadding="false"
 		android:fillViewport="true"
 		android:scrollbars="vertical">
 

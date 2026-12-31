@@ -9,6 +9,7 @@
 
 	<!-- Editorial Top Bar -->
 	<LinearLayout
+		android:id="@+id/top_bar"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:orientation="horizontal"
@@ -64,7 +65,7 @@
 			android:layout_width="48dp"
 			android:layout_height="48dp"
 			android:gravity="center"
-			android:background="@drawable/bg_search_bar"
+			android:background="?android:attr/selectableItemBackgroundBorderless"
 			android:fontFamily="@font/crimson_pro"
 			android:contentDescription="Typography and theme settings"
 			android:text="Aa"
@@ -106,6 +107,7 @@
 		android:id="@+id/vscroll1"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
+		android:clipToPadding="false"
 		android:fillViewport="true"
 		android:scrollbars="vertical">
 

@@ -55,11 +55,12 @@ public class NewLyricsActivity extends AppCompatActivity {
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		UiFlowUtil.applyActivityTransitions(this);
 		super.onCreate(savedInstanceState);
 		getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 		binding = NewLyricsBinding.inflate(getLayoutInflater());
 		setContentView(binding.getRoot());
-		SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
+		SystemBarUtil.applyEdgeToEdgeSplit(this, binding.getRoot(), binding.topBar, binding.scrollLyrics, null);
 		initialize();
 		initializeLogic(savedInstanceState);
 	}
@@ -127,6 +128,7 @@ public class NewLyricsActivity extends AppCompatActivity {
 				// Don't intercept swipe if currently viewing PDF (so user can pan/zoom sheet music)
 				if (binding.pdfContainer.getVisibility() == View.VISIBLE) return false;
 				if (e1 == null || e2 == null) return false;
+				if (!SystemBarUtil.isOutsideSystemGestureEdge(binding.getRoot(), e1.getRawX())) return false;
 				float diffX = e2.getX() - e1.getX();
 				float diffY = e2.getY() - e1.getY();
 				if (Math.abs(diffX) > Math.abs(diffY) * 1.3f
@@ -165,24 +167,21 @@ public class NewLyricsActivity extends AppCompatActivity {
 		final String formatted = LyricsActivity.formatHymnForShare(title, lyrics);
 		String[] options = new String[]{"Share Hymn", "Copy Lyrics"};
 		dismissActiveDialog();
-		activeDialog = new AlertDialog.Builder(this)
-				.setTitle(title.isEmpty() ? "Hymn" : title)
-				.setItems(options, (dialog, which) -> {
-					if (which == 0) {
-						Intent shareIntent = new Intent(Intent.ACTION_SEND);
-						shareIntent.setType("text/plain");
-						shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
-						shareIntent.putExtra(Intent.EXTRA_TEXT, formatted);
-						startActivity(Intent.createChooser(shareIntent, "Share Hymn"));
-					} else {
-						ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-						if (cm != null) {
-							cm.setPrimaryClip(ClipData.newPlainText("Hymn Lyrics", formatted));
-							Toast.makeText(getApplicationContext(), "Lyrics copied to clipboard", Toast.LENGTH_SHORT).show();
-						}
-					}
-				})
-				.show();
+		activeDialog = ActionSheetUtil.showActionSheet(this, "HYMN ACTIONS", title.isEmpty() ? "Hymn" : title, options, which -> {
+			if (which == 0) {
+				Intent shareIntent = new Intent(Intent.ACTION_SEND);
+				shareIntent.setType("text/plain");
+				shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
+				shareIntent.putExtra(Intent.EXTRA_TEXT, formatted);
+				startActivity(Intent.createChooser(shareIntent, "Share Hymn"));
+			} else {
+				ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+				if (cm != null) {
+					cm.setPrimaryClip(ClipData.newPlainText("Hymn Lyrics", formatted));
+					Toast.makeText(getApplicationContext(), "Lyrics copied to clipboard", Toast.LENGTH_SHORT).show();
+				}
+			}
+		});
 	}
 
 	private void showScorePackPrompt() {
@@ -306,6 +305,7 @@ public class NewLyricsActivity extends AppCompatActivity {
 		binding.txtTitle.setText(hymnTitle);
 		binding.tvBodyTitle.setText(hymnTitle);
 		binding.txtLyrics.setText(LyricsActivity.formatHymnLyrics(this, hymnLyrics));
+		LastReadPrefs.recordHymn(this, "new", hymnTitle, hymnPDF);
 		updateScoreButtonState();
 		updateBookmarkIcon();
 		if (restorePdf && pdfAvailableLocally) {
@@ -387,6 +387,7 @@ public class NewLyricsActivity extends AppCompatActivity {
 		releasePdfAdapter();
 		showLyricsView();
 		updateScoreButtonState();
+		LastReadPrefs.recordHymn(this, "new", hymnTitle, hymnPDF);
 		updateBookmarkIcon();
 		UiFlowUtil.animatePageTurn(binding.scrollLyrics, slideDirection);
 	}

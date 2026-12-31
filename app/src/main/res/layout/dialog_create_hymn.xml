@@ -16,7 +16,7 @@
         android:letterSpacing="0.12"
         android:text="NEW HYMN"
         android:textColor="@color/colorAntiqueGold"
-        android:textSize="10.5sp"
+        android:textSize="12sp"
         android:textStyle="bold" />
 
     <TextView
@@ -57,13 +57,14 @@
                 android:letterSpacing="0.1"
                 android:text="COLLECTION"
                 android:textColor="@color/colorTextTertiary"
-                android:textSize="10.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <Spinner
                 android:id="@+id/spinner_category"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:layout_marginTop="6dp"
                 android:layout_marginBottom="12dp"
                 android:background="@drawable/bg_search_bar"
@@ -76,13 +77,14 @@
                 android:letterSpacing="0.1"
                 android:text="HYMN TITLE / NUMBER"
                 android:textColor="@color/colorTextTertiary"
-                android:textSize="10.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <EditText
                 android:id="@+id/et_dialog_title"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:layout_marginTop="6dp"
                 android:layout_marginBottom="12dp"
                 android:background="@drawable/bg_search_bar"
@@ -103,7 +105,7 @@
                 android:letterSpacing="0.1"
                 android:text="LYRICS (VERSES &amp; CHORUS)"
                 android:textColor="@color/colorTextTertiary"
-                android:textSize="10.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <EditText

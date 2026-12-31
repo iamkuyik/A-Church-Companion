@@ -25,10 +25,11 @@ public class SavedActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        UiFlowUtil.applyActivityTransitions(this);
         super.onCreate(savedInstanceState);
         binding = SavedActivityBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-        SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
+        SystemBarUtil.applyEdgeToEdgeSplit(this, binding.getRoot(), binding.topBar, binding.listview1, null);
 
         binding.btnBack.setOnClickListener(v -> finish());
 

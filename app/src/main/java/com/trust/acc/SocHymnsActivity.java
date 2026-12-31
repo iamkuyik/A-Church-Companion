@@ -43,10 +43,11 @@ public class SocHymnsActivity extends AppCompatActivity {
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		UiFlowUtil.applyActivityTransitions(this);
 		super.onCreate(savedInstanceState);
 		binding = SocHymnsBinding.inflate(getLayoutInflater());
 		setContentView(binding.getRoot());
-		SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
+		SystemBarUtil.applyEdgeToEdgeSplit(this, binding.getRoot(), binding.topBar, binding.listview1, null);
 		initialize();
 		if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_NUMBER_MODE, false)) {
 			binding.btnKeypadMode.setText("ABC");

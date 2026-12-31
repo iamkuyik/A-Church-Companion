@@ -9,6 +9,7 @@
 
 	<!-- Editorial Top Bar -->
 	<LinearLayout
+		android:id="@+id/top_bar"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:orientation="horizontal"
@@ -67,7 +68,7 @@
 	<LinearLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:paddingHorizontal="20dp"
+		android:paddingHorizontal="@dimen/home_horizontal_padding"
 		android:paddingTop="12dp"
 		android:paddingBottom="8dp">
 
@@ -124,13 +125,14 @@
 		android:id="@+id/testament_pill_tabs"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:paddingHorizontal="20dp"
+		android:paddingHorizontal="@dimen/home_horizontal_padding"
 		android:paddingBottom="10dp"
 		android:orientation="horizontal">
 
 		<LinearLayout
 			android:layout_width="match_parent"
-			android:layout_height="38dp"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
 			android:background="@drawable/bg_search_bar"
 			android:padding="3dp"
 			android:orientation="horizontal">
@@ -138,13 +140,15 @@
 			<TextView
 				android:id="@+id/tab_ot"
 				android:layout_width="0dp"
-				android:layout_height="match_parent"
+				android:layout_height="wrap_content"
+				android:minHeight="48dp"
+				android:paddingVertical="8dp"
 				android:layout_weight="1"
 				android:gravity="center"
 				android:clickable="true"
 				android:focusable="true"
 				android:text="OLD TESTAMENT"
-				android:textSize="11sp"
+				android:textSize="12sp"
 				android:textStyle="bold"
 				android:letterSpacing="0.08"
 				android:fontFamily="@font/jetbrains_mono"
@@ -154,13 +158,15 @@
 			<TextView
 				android:id="@+id/tab_nt"
 				android:layout_width="0dp"
-				android:layout_height="match_parent"
+				android:layout_height="wrap_content"
+				android:minHeight="48dp"
+				android:paddingVertical="8dp"
 				android:layout_weight="1"
 				android:gravity="center"
 				android:clickable="true"
 				android:focusable="true"
 				android:text="NEW TESTAMENT"
-				android:textSize="11sp"
+				android:textSize="12sp"
 				android:textStyle="bold"
 				android:letterSpacing="0.08"
 				android:fontFamily="@font/jetbrains_mono"
@@ -216,7 +222,9 @@
 		<TextView
 			android:id="@+id/btn_clear_empty"
 			android:layout_width="wrap_content"
-			android:layout_height="38dp"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:paddingVertical="10dp"
 			android:layout_marginTop="16dp"
 			android:background="@drawable/bg_badge_gold"
 			android:clickable="true"
@@ -228,7 +236,7 @@
 			android:paddingHorizontal="18dp"
 			android:text="CLEAR SEARCH"
 			android:textColor="@color/colorAntiqueGold"
-			android:textSize="11.5sp"
+			android:textSize="12sp"
 			android:textStyle="bold" />
 	</LinearLayout>
 

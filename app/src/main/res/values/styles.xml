@@ -11,8 +11,16 @@
         <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="p">shortEdges</item>
+        <item name="android:windowAnimationStyle">@style/AccWindowAnimations</item>
         <item name="colorControlHighlight">@color/colorControlHighlight</item>
         <item name="colorControlNormal">@color/colorControlNormal</item>
         <item name="android:textColor">@color/colorTextPrimary</item>
+    </style>
+
+    <style name="AccWindowAnimations" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/acc_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/acc_open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/acc_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/acc_close_exit</item>
     </style>
 </resources>

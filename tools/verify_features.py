@@ -109,6 +109,10 @@ def check_required_patterns(errors: list[str], activities: list[str]) -> None:
                 ("BibleBooksActivity.class", "Holy Bible navigation"),
                 ("preloadAllAsync", "background hymnal cache preloading on startup"),
                 ("AssetUtil.preloadAsync", "background Bible index preloading on startup"),
+                ("QuickJumpController.buildResults", "Concept B unified offline Quick-Jump omni-search"),
+                ("OnBackPressedCallback", "Predictive-Back safe Quick-Jump overlay dismissal"),
+                ("LastReadPrefs.getLastRead", "contextual Continue Reading/Singing chip"),
+                ("applyEdgeToEdgeSplit", "true split edge-to-edge insets"),
             ],
         ),
         (
