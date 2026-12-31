@@ -429,4 +429,41 @@ public class CoreFeatureRegressionTest {
         assertFalse(AssetUtil.hasRequiredVerseColumns(missingBook));
         assertFalse(AssetUtil.hasRequiredVerseColumns(new java.util.HashSet<>()));
     }
+
+    @Test
+    public void pdfRendererHelper_capsTallPagesAt4096pxAndNormalPagesAt1800px() {
+        int[] normal = PdfRendererHelper.computeRenderDimensions(612, 792, 1080, false);
+        assertEquals(1458, normal[0]);
+        assertTrue(normal[1] <= PdfRendererHelper.MAX_TEXTURE_HEIGHT);
+
+        int[] wide = PdfRendererHelper.computeRenderDimensions(612, 792, 2000, false);
+        assertEquals(1800, wide[0]);
+        assertTrue(wide[1] <= PdfRendererHelper.MAX_TEXTURE_HEIGHT);
+
+        int[] tall = PdfRendererHelper.computeRenderDimensions(100, 1000, 1080, false);
+        assertEquals(PdfRendererHelper.MAX_TEXTURE_HEIGHT, tall[1]);
+        assertEquals(410, tall[0]);
+
+        int[] fallback = PdfRendererHelper.computeRenderDimensions(612, 792, 2000, true);
+        assertEquals(900, fallback[0]);
+    }
+
+    @Test
+    public void zoomableRecyclerView_resetsAnchorAfterPinchAndGuardsNaN() {
+        // Simulates finger 0 moving from x=400 to x=150 during pinch: first move after pinch must NOT jump by -249px
+        float[] afterPinch = ZoomableRecyclerView.computePanStep(-100f, 151f, 400f, true, 1080, 2.0f);
+        assertEquals(-100f, afterPinch[0], 0.001f);
+        assertEquals(151f, afterPinch[1], 0.001f);
+
+        // Next normal pan moves smoothly from 151 -> 171 (+20px)
+        float[] normalPan = ZoomableRecyclerView.computePanStep(afterPinch[0], 171f, afterPinch[1], false, 1080, 2.0f);
+        assertEquals(-80f, normalPan[0], 0.001f);
+        assertEquals(171f, normalPan[1], 0.001f);
+
+        // Clamps bounds and rejects NaN
+        assertEquals(0f, ZoomableRecyclerView.computeClampedTranslation(Float.NaN, 1080, 2.0f), 0.001f);
+        assertEquals(-1080f, ZoomableRecyclerView.computeClampedTranslation(-5000f, 1080, 2.0f), 0.001f);
+        assertEquals(0f, ZoomableRecyclerView.computeClampedTranslation(200f, 1080, 2.0f), 0.001f);
+        assertEquals(0f, ZoomableRecyclerView.computeClampedTranslation(-50f, 1080, 1.0f), 0.001f);
+    }
 }

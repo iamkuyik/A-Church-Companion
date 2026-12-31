@@ -2,7 +2,6 @@ package com.trust.acc;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Color;
 import android.graphics.pdf.PdfRenderer;
 import android.os.ParcelFileDescriptor;
 
@@ -18,7 +17,7 @@ public class PdfRendererHelper {
     private File cachedFile;
 
     // Sacred Editorial warm parchment background (#FAF6EE) instead of stark #FFFFFF
-    private static final int PARCHMENT_PAPER_COLOR = Color.rgb(250, 246, 238);
+    private static final int PARCHMENT_PAPER_COLOR = 0xFFFAF6EE;
 
     public PdfRendererHelper(Context context, String assetPath) throws IOException {
         File file = new File(assetPath);
@@ -77,6 +76,25 @@ public class PdfRendererHelper {
         return renderer.getPageCount();
     }
 
+    static final int MAX_RENDER_WIDTH = 1800;
+    static final int MAX_TEXTURE_HEIGHT = 4096;
+
+    static int[] computeRenderDimensions(int pageWidth, int pageHeight, int targetWidth, boolean halfFallback) {
+        int pw = Math.max(1, pageWidth);
+        int ph = Math.max(1, pageHeight);
+        float ratio = (float) ph / (float) pw;
+        int width = Math.min(MAX_RENDER_WIDTH, Math.max(1080, (int) (Math.max(1, targetWidth) * 1.35f)));
+        if (halfFallback) {
+            width = Math.max(720, width / 2);
+        }
+        int height = Math.max(1, Math.round(width * ratio));
+        if (height > MAX_TEXTURE_HEIGHT) {
+            height = MAX_TEXTURE_HEIGHT;
+            width = Math.max(1, Math.round(height / ratio));
+        }
+        return new int[]{width, height};
+    }
+
     public synchronized Bitmap renderPage(int pageIndex, int targetWidth) throws IOException {
         if (renderer == null) {
             throw new IllegalStateException("PdfRenderer is closed");
@@ -89,20 +107,16 @@ public class PdfRendererHelper {
         try {
             int pw = Math.max(1, page.getWidth());
             int ph = Math.max(1, page.getHeight());
-            float ratio = (float) ph / (float) pw;
 
             // Android PdfRenderer.Page.render() strictly requires Bitmap.Config.ARGB_8888.
-            // Cap at 1800px wide for crisp pinch-to-zoom while keeping per-page memory bounded.
-            int hiResWidth = Math.min(1800, Math.max(1080, (int) (targetWidth * 1.35f)));
-            int height = Math.max(1, Math.round(hiResWidth * ratio));
-
+            // Cap at 1800px wide and 4096px tall for pinch-to-zoom and GPU texture safety.
+            int[] dims = computeRenderDimensions(pw, ph, targetWidth, false);
             Bitmap bitmap;
             try {
-                bitmap = Bitmap.createBitmap(hiResWidth, height, Bitmap.Config.ARGB_8888);
+                bitmap = Bitmap.createBitmap(dims[0], dims[1], Bitmap.Config.ARGB_8888);
             } catch (OutOfMemoryError oom) {
-                int fallbackWidth = Math.max(720, hiResWidth / 2);
-                int fallbackHeight = Math.max(1, Math.round(fallbackWidth * ratio));
-                bitmap = Bitmap.createBitmap(fallbackWidth, fallbackHeight, Bitmap.Config.ARGB_8888);
+                int[] fallback = computeRenderDimensions(pw, ph, targetWidth, true);
+                bitmap = Bitmap.createBitmap(fallback[0], fallback[1], Bitmap.Config.ARGB_8888);
             }
             bitmap.eraseColor(PARCHMENT_PAPER_COLOR);
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
