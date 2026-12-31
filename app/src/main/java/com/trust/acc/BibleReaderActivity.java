@@ -86,6 +86,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		UiFlowUtil.applyActivityTransitions(this);
 		super.onCreate(savedInstanceState);
 		getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 		TypedValue outValue = new TypedValue();
@@ -93,7 +94,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		selectableItemBackgroundResId = outValue.resourceId;
 		binding = BibleReaderBinding.inflate(getLayoutInflater());
 		setContentView(binding.getRoot());
-		SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
+		SystemBarUtil.applyEdgeToEdgeSplit(this, binding.getRoot(), binding.topBar, binding.listview1, binding.bottomBar);
 		initialize();
 		initializeLogic(savedInstanceState);
 	}
@@ -189,6 +190,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 			@Override
 			public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
 				if (e1 == null || e2 == null) return false;
+				if (!SystemBarUtil.isOutsideSystemGestureEdge(binding.getRoot(), e1.getRawX())) return false;
 				float diffX = e2.getX() - e1.getX();
 				float diffY = e2.getY() - e1.getY();
 				if (Math.abs(diffX) > horizontalThresholdPx
@@ -440,7 +442,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 		TextView tvKicker = new TextView(this);
 		tvKicker.setText("JUMP TO CHAPTER");
-		tvKicker.setTextSize(10.5f);
+		tvKicker.setTextSize(12f);
 		tvKicker.setLetterSpacing(0.12f);
 		if (monoFace != null) tvKicker.setTypeface(monoFace, Typeface.BOLD);
 		tvKicker.setTextColor(goldColor);
@@ -471,7 +473,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		ScrollView scrollView = new ScrollView(this);
 		int maxGridHeight = Math.min(dp(360), (int) (getResources().getDisplayMetrics().heightPixels * 0.50f));
 		int rows = (totalChaptersInBook + 4) / 5;
-		int estGridHeight = rows * dp(52);
+		int estGridHeight = rows * dp(56);
 		LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT,
 				estGridHeight > maxGridHeight ? maxGridHeight : ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -503,8 +505,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 			cell.setTextColor(isCurrent ? goldColor : primaryColor);
 			cell.setBackgroundResource(isCurrent ? R.drawable.bg_badge_gold : R.drawable.bg_chapter_cell);
 			cell.setSelected(isCurrent);
-			cell.setMinHeight(dp(44));
-			LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+			cell.setMinHeight(dp(48));
+			LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
 			if (ch % columns != 0) {
 				cellLp.setMarginEnd(dp(8));
 			}
@@ -526,7 +528,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 			int fillers = columns - remainder;
 			for (int i = 0; i < fillers; i++) {
 				View spacer = new View(this);
-				LinearLayout.LayoutParams spacerLp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+				LinearLayout.LayoutParams spacerLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
 				if (i < fillers - 1) {
 					spacerLp.setMarginEnd(dp(8));
 				}
@@ -541,10 +543,11 @@ public class BibleReaderActivity extends AppCompatActivity {
 		TextView btnClose = new TextView(this);
 		btnClose.setText("CLOSE");
 		btnClose.setGravity(Gravity.CENTER);
-		btnClose.setTextSize(11.5f);
+		btnClose.setTextSize(12f);
+		btnClose.setMinHeight(dp(48));
 		if (monoFace != null) btnClose.setTypeface(monoFace, Typeface.BOLD);
 		btnClose.setTextColor(secondaryColor);
-		btnClose.setPadding(dp(16), dp(10), dp(16), dp(6));
+		btnClose.setPadding(dp(16), dp(10), dp(16), dp(10));
 		btnClose.setOnClickListener(v -> dialog.dismiss());
 		LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -645,12 +648,14 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 					TextView btnSwap = new TextView(BibleReaderActivity.this);
 					btnSwap.setText("⇅  SWAP 1ST & 2ND");
-					btnSwap.setTextSize(10.5f);
+					btnSwap.setTextSize(12f);
 					if (monoFace != null) btnSwap.setTypeface(monoFace, Typeface.BOLD);
 					btnSwap.setTextColor(goldColor);
 					btnSwap.setLetterSpacing(0.08f);
 					btnSwap.setBackgroundResource(R.drawable.bg_version_pill);
-					btnSwap.setPadding(dp(14), dp(6), dp(14), dp(6));
+					btnSwap.setMinHeight(dp(48));
+					btnSwap.setGravity(Gravity.CENTER);
+					btnSwap.setPadding(dp(16), dp(10), dp(16), dp(10));
 					btnSwap.setClickable(true);
 					btnSwap.setFocusable(true);
 					btnSwap.setOnClickListener(v -> {
@@ -746,7 +751,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 		TextView badge = new TextView(this);
 		badge.setText(v.abbrev);
-		badge.setTextSize(11.5f);
+		badge.setTextSize(12f);
 		if (monoFace != null) badge.setTypeface(monoFace, Typeface.BOLD);
 		badge.setTextColor(goldColor);
 		badge.setBackgroundResource(R.drawable.bg_badge_gold);
@@ -781,7 +786,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 		TextView chevron = new TextView(this);
 		chevron.setText("SELECT ▾");
-		chevron.setTextSize(10.5f);
+		chevron.setTextSize(12f);
 		if (monoFace != null) chevron.setTypeface(monoFace, Typeface.BOLD);
 		chevron.setTextColor(goldColor);
 		chevron.setBackgroundResource(R.drawable.bg_version_pill);
@@ -811,7 +816,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 		TextView badge = new TextView(this);
 		badge.setText(v.abbrev);
-		badge.setTextSize(11.5f);
+		badge.setTextSize(12f);
 		if (monoFace != null) badge.setTypeface(monoFace, Typeface.BOLD);
 		badge.setTextColor(isSelected ? goldColor : secondaryColor);
 		badge.setBackgroundResource(isSelected ? R.drawable.bg_badge_gold : R.drawable.bg_version_pill);
@@ -905,6 +910,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 					if (!tempMap.isEmpty()) {
 						currentChapterNumber = requestedChapter;
 						requestedChapterNumber = requestedChapter;
+						LastReadPrefs.recordBibleChapter(this, currentBookId, currentBookName, currentChapterNumber, currentNameEfi, totalChaptersInBook);
 						reloadBookmarkedVerses();
 						binding.headerTitle.setText(currentBookName + " " + currentChapterNumber);
 						updateHeaderSubtitle();
@@ -1053,7 +1059,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 		for (BibleVersion v : versions) {
 			TextView label = new TextView(this);
 			label.setText(v.name.toUpperCase(Locale.ROOT) + " (" + v.language.toUpperCase(Locale.ROOT) + ")");
-			label.setTextSize(11);
+			label.setTextSize(12);
 			if (monoFace != null) {
 				label.setTypeface(monoFace, Typeface.BOLD);
 			} else {
@@ -1119,10 +1125,9 @@ public class BibleReaderActivity extends AppCompatActivity {
 		final boolean isBookmarked = bookmarkedVersesInChapter.contains(verseNum);
 		String bookmarkAction = isBookmarked ? "Remove Bookmark & Highlight" : "Bookmark & Highlight Verse";
 
-		AlertDialog.Builder builder = new AlertDialog.Builder(BibleReaderActivity.this);
-		builder.setTitle(citation);
 		String[] options = new String[]{"Compare Translations", bookmarkAction, "Copy Verse", "Share Verse"};
-		builder.setItems(options, (dialog, which) -> {
+		dismissActiveDialog();
+		activeDialog = ActionSheetUtil.showActionSheet(this, "SCRIPTURE VERSE", citation, options, which -> {
 			if (which == 0) {
 				showVerseComparisonDialog(position);
 			} else if (which == 1) {
@@ -1142,8 +1147,6 @@ public class BibleReaderActivity extends AppCompatActivity {
 				startActivity(Intent.createChooser(shareIntent, "Share Scripture"));
 			}
 		});
-		dismissActiveDialog();
-		activeDialog = builder.show();
 	}
 
 	private void toggleVerseBookmark(String verseNum, String primaryText, String secondaryText) {

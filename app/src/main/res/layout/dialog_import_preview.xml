@@ -12,7 +12,7 @@
         android:id="@+id/tv_dialog_header"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:fontFamily="serif"
+        android:fontFamily="@font/crimson_pro"
         android:text="Review Hymn Import"
         android:textColor="@color/colorTextPrimary"
         android:textSize="20sp"
@@ -45,10 +45,10 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="monospace"
+                android:fontFamily="@font/jetbrains_mono"
                 android:text="FILE: "
                 android:textColor="@color/colorAccent"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -57,7 +57,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="middle"
-                android:fontFamily="monospace"
+                android:fontFamily="@font/jetbrains_mono"
                 android:maxLines="1"
                 android:text="hymn_pack.acc"
                 android:textColor="@color/colorTextPrimary"
@@ -69,10 +69,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:fontFamily="monospace"
+                android:fontFamily="@font/jetbrains_mono"
                 android:text="45 KB"
                 android:textColor="@color/colorTextTertiary"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <!-- Metric badges row -->
@@ -93,7 +93,7 @@
                 android:paddingVertical="3dp"
                 android:text="5 Hymns"
                 android:textColor="@color/colorTextPrimary"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/tv_badge_new"
@@ -106,7 +106,7 @@
                 android:paddingVertical="3dp"
                 android:text="4 New"
                 android:textColor="@color/colorSpineEmerald"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -120,7 +120,7 @@
                 android:paddingVertical="3dp"
                 android:text="1 Update"
                 android:textColor="@color/colorAccent"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -134,7 +134,7 @@
                 android:paddingVertical="3dp"
                 android:text="2 Scores"
                 android:textColor="@color/colorSpineNavy"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:visibility="gone" />
 
         </LinearLayout>
@@ -146,11 +146,11 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
         android:layout_marginBottom="6dp"
-        android:fontFamily="monospace"
+        android:fontFamily="@font/jetbrains_mono"
         android:letterSpacing="0.08"
         android:text="HYMNS IN THIS PACKAGE"
         android:textColor="@color/colorTextTertiary"
-        android:textSize="11sp"
+        android:textSize="12sp"
         android:textStyle="bold" />
 
     <!-- Scrollable Preview ListView with bounded height -->

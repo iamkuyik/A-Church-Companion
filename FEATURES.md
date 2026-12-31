@@ -8,12 +8,15 @@ This file is the source of truth for user-facing behaviors in A Church Companion
 ## Shipped on `main` (v1.7.0)
 
 ### App Shell & System Chrome
-- **`AccApplication`**: Applies saved light/dark/system theme (`theme_prefs`) on every cold start (including deep-link file opens) and provides shared `ioExecutor()`.
-- **`MainActivity`** *(sole `LAUNCHER` in `AndroidManifest.xml`)*:
-  - Navigation cards for Songs of the Church (`SocHymnsActivity`), Efik Hymnal (`EfikHymnsActivity`), New Hymns (`NewHymnsActivity`), Holy Bible (`BibleBooksActivity`), and Saved Bookmarks (`SavedActivity`).
-  - Instant 1-tap Light/Dark theme toggle (`btnTheme`); long-press resets to System Default.
-  - Triggers asynchronous background preloading of all 3 hymnals + PDF score index (`HymnRepository.preloadAllAsync()`) and Bible index + SQLite database extraction (`AssetUtil.preloadAsync()`) on launch so cold-start navigation never blocks the UI thread.
-- **Edge-to-Edge System Bars (`SystemBarUtil`)**: Every Activity calls `SystemBarUtil.applyEdgeToEdge(...)` in `onCreate` and `SystemBarUtil.updateSystemBarAppearance(...)` in `onResume`.
+- **`AccApplication`**: Applies saved light/dark/system theme (`theme_prefs`) on every cold start (including deep-link file opens) and provides a sized low-priority daemon `ioExecutor()` (3–4 threads).
+- **`MainActivity` *(Concept B — Instant-Access Worship Hub, sole `LAUNCHER` in `AndroidManifest.xml`)*:**
+  - Calm masthead pairing `Church of Christ` + `A Church Companion` with tonal `48dp` vector controls: `btnSaved` (with live bookmark count badge) and `btnTheme` (1-tap Light/Dark vector toggle; long-press resets to System Default).
+  - Unified offline **Omni-Search Bar** (`barOmniSearch`) + Antique Gold `[123]` quick-numeric shortcut (`btnQuickNumeric`) launching an inline **Quick-Jump Overlay** (`QuickJumpController`) searching all 66 Bible books/scripture references (e.g., `John 3:16`) and all 3 hymnals simultaneously with `OnBackPressedCallback` Predictive-Back dismissal.
+  - Contextual **Continue Reading/Singing** chip (`chipResume` via `LastReadPrefs`) + `Saved` quick-access chip (`chipSaved`).
+  - Four thumb-reachable `MaterialCardView` medallion destinations (`button4` Holy Bible, `button1` Songs of the Church, `button2` Ŋwed Ikwọ, `button3` New Hymns & Scores) displaying dynamic counts loaded asynchronously from `AssetUtil` and `HymnRepository`, plus a whisper-quiet Ephesians 5:19 footer colophon.
+  - Triggers one-shot asynchronous background preloading of all 3 hymnals + PDF score index (`HymnRepository.preloadAllAsync()`), Bible index + SQLite DB (`AssetUtil.preloadAsync()`), and bookmarks (`SavedManager.preloadAsync()`).
+- **True Split Edge-to-Edge & System Gesture Guards (`SystemBarUtil`)**: Every Activity uses `SystemBarUtil.applyEdgeToEdgeSplit(...)` (`topBar` absorbs status bar, scrolling lists set `clipToPadding="false"` behind nav bar, `BibleReaderActivity` bottom bar fills edge-to-edge) and `updateSystemBarAppearance(...)` in `onResume` (with subtle API 26 Light nav-bar scrim). Horizontal swipe detectors ignore outer system back-gesture zones (`isOutsideSystemGestureEdge`).
+- **Sacred Editorial Motion, Predictive Back & Accessibility (`UiFlowUtil`, `ActionSheetUtil`, Concept B Palette)**: M3 `emphasized-decelerate` `220ms` page turns, `0.985x` tactile press feedback, API 34+ `overrideActivityTransition()` preserving Predictive Back (with `windowAnimationStyle` fallback for API 26–33), themed `BottomSheetDialog` action menus (`ActionSheetUtil`), WCAG-verified Light/Dark contrast tokens (`colorControlBorder` >= 3.0:1, reading prose >= 10:1), `12sp` minimum text size, `48dp` minimum touch targets, and `sw600dp` tablet padding across list screens.
 - **Keep-Screen-On (`FLAG_KEEP_SCREEN_ON`)**: Enabled in `BibleReaderActivity`, `LyricsActivity`, and `NewLyricsActivity` so the screen stays awake during worship and reading.
 
 ### Holy Bible

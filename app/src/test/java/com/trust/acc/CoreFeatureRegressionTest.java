@@ -466,4 +466,70 @@ public class CoreFeatureRegressionTest {
         assertEquals(0f, ZoomableRecyclerView.computeClampedTranslation(200f, 1080, 2.0f), 0.001f);
         assertEquals(0f, ZoomableRecyclerView.computeClampedTranslation(-50f, 1080, 1.0f), 0.001f);
     }
+
+    @Test
+    public void quickJumpController_parsesScriptureRefsAndRanksCrossCollectionMatches() {
+        QuickJumpController.ScriptureRef john3 = QuickJumpController.parseScriptureReference("John 3");
+        org.junit.Assert.assertNotNull(john3);
+        assertEquals("John", john3.bookQuery);
+        assertEquals(3, john3.chapter);
+        assertNull(john3.verse);
+
+        QuickJumpController.ScriptureRef cor = QuickJumpController.parseScriptureReference("1 Cor 13:4");
+        org.junit.Assert.assertNotNull(cor);
+        assertEquals("1 Cor", cor.bookQuery);
+        assertEquals(13, cor.chapter);
+        assertEquals("4", cor.verse);
+
+        assertNull(QuickJumpController.parseScriptureReference("Rom"));
+        assertNull(QuickJumpController.parseScriptureReference("Psalm 999"));
+
+        java.util.List<HashMap<String, Object>> books = new java.util.ArrayList<>();
+        HashMap<String, Object> john = new HashMap<>();
+        john.put("id", "500");
+        john.put("name_en", "John");
+        john.put("name_efi", "JOHN");
+        john.put("chapters", "21");
+        john.put("_chap_count", 21);
+        john.put("_norm_en", "john");
+        john.put("_norm_en_n", "john");
+        john.put("_norm_efi", "john");
+        john.put("_norm_efi_n", "john");
+        john.put("_norm_aliases", "");
+        books.add(john);
+
+        java.util.List<HashMap<String, Object>> soc = new java.util.ArrayList<>();
+        HashMap<String, Object> soc409 = new HashMap<>();
+        soc409.put("Title", "409. Amazing Grace");
+        soc409.put("Lyrics", "Amazing grace how sweet the sound");
+        soc.add(soc409);
+        HashMap<String, Object> soc4091 = new HashMap<>();
+        soc4091.put("Title", "40. Praise Him");
+        soc4091.put("Lyrics", "Praise Him");
+        soc.add(soc4091);
+
+        java.util.List<HashMap<String, Object>> efik = new java.util.ArrayList<>();
+        HashMap<String, Object> efik409 = new HashMap<>();
+        efik409.put("Title", "409. Enyiŋ Jesus");
+        efik409.put("Lyrics", "Enyiŋ Jesus Christ enem");
+        efik.add(efik409);
+
+        java.util.List<QuickJumpController.QuickJumpResult> numHits =
+                QuickJumpController.buildResults("409", books, soc, efik, new java.util.ArrayList<>(), 5);
+        assertEquals(2, numHits.size());
+        assertEquals("SoC", numHits.get(0).badgeLabel);
+        assertEquals("EFI", numHits.get(1).badgeLabel);
+
+        java.util.List<QuickJumpController.QuickJumpResult> refHits =
+                QuickJumpController.buildResults("John 3:16", books, soc, efik, new java.util.ArrayList<>(), 5);
+        assertEquals(1, refHits.size());
+        assertEquals(QuickJumpController.QuickJumpResult.KIND_BIBLE_CHAPTER, refHits.get(0).kind);
+        assertEquals(3, refHits.get(0).targetChapter);
+        assertEquals("16", refHits.get(0).targetVerse);
+
+        java.util.List<QuickJumpController.QuickJumpResult> diacriticHits =
+                QuickJumpController.buildResults("enying", books, soc, efik, new java.util.ArrayList<>(), 5);
+        assertEquals(1, diacriticHits.size());
+        assertEquals("EFI", diacriticHits.get(0).badgeLabel);
+    }
 }

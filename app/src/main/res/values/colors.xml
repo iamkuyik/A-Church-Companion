@@ -1,39 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-	<!-- Sacred Editorial Design System: Hymnal Parchment Theme -->
-	<color name="colorPrimary">#1A1715</color>
-	<color name="colorPrimaryDark">#0D1524</color>
-	<color name="colorAccent">#7C5818</color>
+	<!-- Sacred Editorial Design System (Concept B): Crisp Ivory Vellum Light Theme -->
+	<color name="colorPrimary">#181513</color>
+	<color name="colorPrimaryDark">#090D16</color>
+	<color name="colorAccent">#745012</color>
 	<color name="colorOnAccent">#FFFFFF</color>
-	<color name="colorAntiqueGold">#7C5818</color>
+	<color name="colorAntiqueGold">#745012</color>
 
-	<!-- Surfaces: Sacred Hymnal Parchment -->
-	<color name="colorBackground">#FAF6EE</color>
-	<color name="colorSurface">#FFFDF9</color>
-	<color name="colorSurfaceElevated">#FFFCF6</color>
-	<color name="colorSurfaceRecessed">#F4EFE4</color>
-	<color name="colorCardBorder">#EAE2D3</color>
-	<color name="colorDivider">#EAE2D3</color>
+	<!-- Surfaces: Crisp Ivory Vellum -->
+	<color name="colorBackground">#F8F4EC</color>
+	<color name="colorSurface">#FFFFFF</color>
+	<color name="colorSurfaceElevated">#FFFDF9</color>
+	<color name="colorSurfaceRecessed">#EFE9DC</color>
+	<color name="colorCardBorder">#D1C7B6</color>
+	<color name="colorDivider">#D1C7B6</color>
+	<color name="colorControlBorder">#8D8271</color>
 
-	<!-- Liturgical Spine Accents -->
-	<color name="colorSpineBurgundy">#7A232E</color>
-	<color name="colorSpineEmerald">#1E5641</color>
-	<color name="colorSpineNavy">#233B6E</color>
+	<!-- Liturgical Accents -->
+	<color name="colorSpineBurgundy">#7D202C</color>
+	<color name="colorOnBurgundy">#FFFFFF</color>
+	<color name="colorSpineEmerald">#1B5540</color>
+	<color name="colorSpineNavy">#1F3B70</color>
 
 	<!-- Editorial Typography -->
-	<color name="colorTextPrimary">#1A1715</color>
-	<color name="colorTextSecondary">#57524B</color>
-	<color name="colorTextTertiary">#6A6359</color>
-	<color name="colorEnglishScripture">#3F3B36</color>
+	<color name="colorTextPrimary">#181513</color>
+	<color name="colorTextSecondary">#514B43</color>
+	<color name="colorTextTertiary">#615A50</color>
+	<color name="colorEnglishScripture">#3C3731</color>
 
-	<!-- Restrained Badges & Inputs -->
-	<color name="colorSearchBg">#F4EFE4</color>
-	<color name="colorBadgeBg">#EFE8DA</color>
-	<color name="colorSubtleGoldStroke">#557C5818</color>
-	<color name="colorBadgeEmeraldBg">#1A1E5641</color>
-	<color name="colorBadgeEmeraldStroke">#401E5641</color>
-	<color name="colorVerseHighlightBg">#FDE68A</color>
-	<color name="colorVerseHighlightStroke">#D97706</color>
-	<color name="colorControlHighlight">#EAE2D3</color>
-	<color name="colorControlNormal">#6A6359</color>
+	<!-- Medallions, Badges & Inputs -->
+	<color name="colorSearchBg">#FFFFFF</color>
+	<color name="colorBadgeBg">#EFE9DC</color>
+	<color name="colorBadgeGoldBg">#F2E7CC</color>
+	<color name="colorBadgeGoldStroke">#8F6318</color>
+	<color name="colorSubtleGoldStroke">#8D8271</color>
+	<color name="colorBadgeEmeraldBg">#DFEFE7</color>
+	<color name="colorBadgeEmeraldStroke">#1B5540</color>
+	<color name="colorMedallionGoldBg">#F3EAD2</color>
+	<color name="colorMedallionBurgundyBg">#F5E2E4</color>
+	<color name="colorMedallionEmeraldBg">#DFEFE7</color>
+	<color name="colorMedallionNavyBg">#E1E8F5</color>
+	<color name="colorVerseHighlightBg">#FCE6A2</color>
+	<color name="colorVerseHighlightStroke">#965E06</color>
+	<color name="colorControlHighlight">#EFE9DC</color>
+	<color name="colorControlNormal">#615A50</color>
+	<color name="colorOverlayScrim">#66090D16</color>
 </resources>

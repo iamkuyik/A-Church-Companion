@@ -67,10 +67,11 @@ public class NewHymnsActivity extends AppCompatActivity {
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		UiFlowUtil.applyActivityTransitions(this);
 		super.onCreate(savedInstanceState);
 		binding = NewHymnsBinding.inflate(getLayoutInflater());
 		setContentView(binding.getRoot());
-		SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
+		SystemBarUtil.applyEdgeToEdgeSplit(this, binding.getRoot(), binding.topBar, binding.listview1, null);
 		initialize();
 
 		// Only handle incoming file intent on fresh launch, not on theme/config recreation
@@ -288,17 +289,13 @@ public class NewHymnsActivity extends AppCompatActivity {
 				"Import Hymn / Score Pack (.acc / .json)",
 				"Create New Hymn Manually"
 		};
-		trackDialog(new AlertDialog.Builder(this)
-				.setTitle("Add or Import Hymns")
-				.setItems(options, (dialog, which) -> {
-					if (which == 0) {
-						filePickerLauncher.launch(ALL_DOCUMENT_MIME_TYPES);
-					} else {
-						showManualHymnCreateDialog();
-					}
-				})
-				.setNegativeButton("Cancel", null)
-				.show());
+		trackDialog(ActionSheetUtil.showActionSheet(this, "NEW HYMNS", "Add or Import Hymns", options, which -> {
+			if (which == 0) {
+				filePickerLauncher.launch(ALL_DOCUMENT_MIME_TYPES);
+			} else {
+				showManualHymnCreateDialog();
+			}
+		}));
 	}
 
 	private void showOptionsMenu(View anchor) {
@@ -321,42 +318,35 @@ public class NewHymnsActivity extends AppCompatActivity {
 	private void showExportCategoryDialog() {
 		String[] labels = new String[]{"New Hymns & Scores", "Songs of the Church", "Ŋwed Ikwọ (Efik)"};
 		String[] keys = new String[]{HymnRepository.CATEGORY_NEW, HymnRepository.CATEGORY_SOC, HymnRepository.CATEGORY_EFIK};
-		trackDialog(new AlertDialog.Builder(this)
-				.setTitle("Export Which Collection?")
-				.setItems(labels, (d, which) -> exportHymnsPackageAsync(keys[which]))
-				.setNegativeButton("Cancel", null)
-				.show());
+		trackDialog(ActionSheetUtil.showActionSheet(this, "EXPORT HYMNAL", "Export Which Collection?", labels,
+				which -> exportHymnsPackageAsync(keys[which])));
 	}
 
 	private void showResetCategoryDialog() {
 		String[] labels = new String[]{"New Hymns & Imported Scores", "Songs of the Church (Custom)", "Ŋwed Ikwọ (Custom)", "Reset All Custom Hymns & Scores"};
-		trackDialog(new AlertDialog.Builder(this)
-				.setTitle("Reset to Factory Hymnal")
-				.setItems(labels, (d, which) -> {
-					String targetLabel = labels[which];
-					trackDialog(new AlertDialog.Builder(this)
-							.setTitle("Confirm Reset")
-							.setMessage("Remove custom/imported items for " + targetLabel + "? Built-in hymns and saved bookmarks will not be affected.")
-							.setPositiveButton("Reset", (dialog, w) -> {
-								AccApplication.ioExecutor().execute(() -> {
-									HymnRepository repo = HymnRepository.getInstance(getApplicationContext());
-									if (which == 0) repo.resetCategory(HymnRepository.CATEGORY_NEW);
-									else if (which == 1) repo.resetCategory(HymnRepository.CATEGORY_SOC);
-									else if (which == 2) repo.resetCategory(HymnRepository.CATEGORY_EFIK);
-									else repo.resetAllCategories();
+		trackDialog(ActionSheetUtil.showActionSheet(this, "FACTORY RESET", "Reset to Factory Hymnal", labels, which -> {
+			String targetLabel = labels[which];
+			trackDialog(new AlertDialog.Builder(this)
+					.setTitle("Confirm Reset")
+					.setMessage("Remove custom/imported items for " + targetLabel + "? Built-in hymns and saved bookmarks will not be affected.")
+					.setPositiveButton("Reset", (dialog, w) -> {
+						AccApplication.ioExecutor().execute(() -> {
+							HymnRepository repo = HymnRepository.getInstance(getApplicationContext());
+							if (which == 0) repo.resetCategory(HymnRepository.CATEGORY_NEW);
+							else if (which == 1) repo.resetCategory(HymnRepository.CATEGORY_SOC);
+							else if (which == 2) repo.resetCategory(HymnRepository.CATEGORY_EFIK);
+							else repo.resetAllCategories();
 
-									runOnUiThread(() -> {
-										if (isFinishing() || isDestroyed()) return;
-										loadHymnsAsync();
-										Toast.makeText(this, "Reset complete", Toast.LENGTH_SHORT).show();
-									});
-								});
-							})
-							.setNegativeButton("Cancel", null)
-							.show());
-				})
-				.setNegativeButton("Cancel", null)
-				.show());
+							runOnUiThread(() -> {
+								if (isFinishing() || isDestroyed()) return;
+								loadHymnsAsync();
+								Toast.makeText(this, "Reset complete", Toast.LENGTH_SHORT).show();
+							});
+						});
+					})
+					.setNegativeButton("Cancel", null)
+					.show());
+		}));
 	}
 
 	private void handleImportUri(Uri uri) {

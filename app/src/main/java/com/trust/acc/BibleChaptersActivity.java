@@ -22,10 +22,11 @@ public class BibleChaptersActivity extends AppCompatActivity {
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		UiFlowUtil.applyActivityTransitions(this);
 		super.onCreate(savedInstanceState);
 		binding = BibleChaptersBinding.inflate(getLayoutInflater());
 		setContentView(binding.getRoot());
-		SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
+		SystemBarUtil.applyEdgeToEdgeSplit(this, binding.getRoot(), binding.topBar, binding.gridview1, null);
 		initialize();
 		initializeLogic();
 	}

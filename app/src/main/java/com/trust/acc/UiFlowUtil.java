@@ -1,10 +1,13 @@
 package com.trust.acc;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
+import android.os.Build;
 import android.provider.Settings;
+import android.view.MotionEvent;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
+import android.view.animation.PathInterpolator;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.AbsListView;
 import android.widget.ListView;
@@ -17,19 +20,63 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Shared tactile flow helpers for Pass 3 polish:
+ * Shared tactile flow helpers implementing Material 3 Sacred Editorial motion:
  *   - Keyboard dismissal on list scroll
  *   - Exact hymn-number quick jump (pure-JVM testable)
- *   - Reduced-motion-aware directional page-turn transitions
+ *   - Emphasized-decelerate directional page-turn transitions (220ms)
+ *   - Subtle 0.985x tactile card/pill press feedback (100ms)
+ *   - API 34+ overrideActivityTransition preserving Predictive Back
  */
 public final class UiFlowUtil {
 
     private static final Pattern EXACT_HYMN_NUMBER_PATTERN = Pattern.compile("^([0-9]+[a-zA-Z]?)$");
-    private static final DecelerateInterpolator PAGE_TURN_INTERPOLATOR = new DecelerateInterpolator(1.6f);
-    private static final long PAGE_TURN_DURATION_MS = 140L;
-    private static final float PAGE_TURN_OFFSET_DP = 18f;
+    private static final PathInterpolator EMPHASIZED_DECEL = new PathInterpolator(0.05f, 0.7f, 0.1f, 1f);
+    private static final PathInterpolator STANDARD_INTERPOLATOR = new PathInterpolator(0.2f, 0f, 0f, 1f);
+    private static final long PAGE_TURN_DURATION_MS = 220L;
+    private static final float PAGE_TURN_OFFSET_DP = 20f;
+    private static final long PRESS_DURATION_MS = 100L;
+    private static final float PRESS_SCALE = 0.985f;
 
     private UiFlowUtil() {}
+
+    /**
+     * Configures API 34+ Activity open/close transitions preserving Android 14+ Predictive Back.
+     * Older API levels use windowAnimationStyle in styles.xml.
+     */
+    public static void applyActivityTransitions(Activity activity) {
+        if (activity == null || Build.VERSION.SDK_INT < 34) return;
+        if (!areAnimationsEnabled(activity)) return;
+        activity.overrideActivityTransition(
+                Activity.OVERRIDE_TRANSITION_OPEN, R.anim.acc_open_enter, R.anim.acc_open_exit);
+        activity.overrideActivityTransition(
+                Activity.OVERRIDE_TRANSITION_CLOSE, R.anim.acc_close_enter, R.anim.acc_close_exit);
+    }
+
+    /**
+     * Adds calm 0.985x micro-press scale feedback without swallowing click or long-click events.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    public static void applyTactilePressFeedback(final View view) {
+        if (view == null) return;
+        view.setOnTouchListener((v, event) -> {
+            if (!areAnimationsEnabled(v.getContext())) return false;
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                v.animate().cancel();
+                v.animate().scaleX(PRESS_SCALE).scaleY(PRESS_SCALE)
+                        .setDuration(PRESS_DURATION_MS)
+                        .setInterpolator(STANDARD_INTERPOLATOR)
+                        .start();
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                v.animate().cancel();
+                v.animate().scaleX(1.0f).scaleY(1.0f)
+                        .setDuration(PRESS_DURATION_MS)
+                        .setInterpolator(STANDARD_INTERPOLATOR)
+                        .start();
+            }
+            return false;
+        });
+    }
 
     /**
      * Dismisses the soft keyboard cleanly and clears focus from the search input.
@@ -86,9 +133,8 @@ public final class UiFlowUtil {
     }
 
     /**
-     * Runs a subtle directional slide+fade transition when switching hymns or Bible chapters.
-     * direction > 0 slides in from the right (Next); direction < 0 slides in from the left (Prev).
-     * Automatically no-ops when OS animations are disabled.
+     * Runs a calm Material 3 emphasized-decelerate directional slide+fade transition when switching
+     * hymns or Bible chapters. Automatically no-ops when OS animations are disabled.
      */
     public static void animatePageTurn(View contentView, int direction) {
         if (contentView == null || direction == 0) return;
@@ -98,13 +144,13 @@ public final class UiFlowUtil {
         float offsetPx = (direction > 0 ? PAGE_TURN_OFFSET_DP : -PAGE_TURN_OFFSET_DP) * density;
 
         contentView.animate().cancel();
-        contentView.setAlpha(0.42f);
+        contentView.setAlpha(0.35f);
         contentView.setTranslationX(offsetPx);
         contentView.animate()
                 .alpha(1.0f)
                 .translationX(0f)
                 .setDuration(PAGE_TURN_DURATION_MS)
-                .setInterpolator(PAGE_TURN_INTERPOLATOR)
+                .setInterpolator(EMPHASIZED_DECEL)
                 .start();
     }
 

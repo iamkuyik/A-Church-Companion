@@ -43,13 +43,14 @@ public class BibleBooksActivity extends AppCompatActivity {
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		UiFlowUtil.applyActivityTransitions(this);
 		super.onCreate(savedInstanceState);
 		if (savedInstanceState != null) {
 			currentTestament = savedInstanceState.getString(STATE_TESTAMENT, "ot");
 		}
 		binding = BibleBooksBinding.inflate(getLayoutInflater());
 		setContentView(binding.getRoot());
-		SystemBarUtil.applyEdgeToEdge(this, binding.getRoot());
+		SystemBarUtil.applyEdgeToEdgeSplit(this, binding.getRoot(), binding.topBar, binding.listview1, null);
 		initialize();
 		initializeLogic();
 	}
@@ -140,6 +141,7 @@ public class BibleBooksActivity extends AppCompatActivity {
 			public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
 				if (e1 == null || e2 == null) return false;
 				if (isTouchInsideView(binding.etSearch, e1)) return false;
+				if (!SystemBarUtil.isOutsideSystemGestureEdge(binding.getRoot(), e1.getRawX())) return false;
 				String target = resolveSwipeTestament(
 						currentTestament,
 						hasActiveSearchQuery(),

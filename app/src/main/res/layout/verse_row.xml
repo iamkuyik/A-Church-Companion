@@ -53,7 +53,7 @@
 			android:fontFamily="@font/jetbrains_mono"
 			android:text="★ BOOKMARKED"
 			android:textColor="@color/colorAntiqueGold"
-			android:textSize="9.5sp"
+			android:textSize="12sp"
 			android:textStyle="bold"
 			android:letterSpacing="0.08"
 			android:visibility="gone" />

@@ -25,7 +25,7 @@
 		android:letterSpacing="0.12"
 		android:text="READING &amp; APPEARANCE"
 		android:textColor="@color/colorAntiqueGold"
-		android:textSize="10.5sp"
+		android:textSize="12sp"
 		android:textStyle="bold" />
 
 	<TextView
@@ -49,12 +49,13 @@
 		android:letterSpacing="0.1"
 		android:text="COLOR THEME"
 		android:textColor="@color/colorTextTertiary"
-		android:textSize="10.5sp"
+		android:textSize="12sp"
 		android:textStyle="bold" />
 
 	<LinearLayout
 		android:layout_width="match_parent"
-		android:layout_height="40dp"
+		android:layout_height="wrap_content"
+		android:minHeight="48dp"
 		android:background="@drawable/bg_search_bar"
 		android:orientation="horizontal"
 		android:padding="3dp">
@@ -62,8 +63,10 @@
 		<TextView
 			android:id="@+id/tab_theme_light"
 			android:layout_width="0dp"
-			android:layout_height="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
 			android:layout_weight="1"
+			android:paddingHorizontal="2dp"
 			android:clickable="true"
 			android:focusable="true"
 			android:fontFamily="@font/jetbrains_mono"
@@ -71,14 +74,16 @@
 			android:letterSpacing="0.05"
 			android:text="☀ LIGHT"
 			android:textColor="@color/colorTextSecondary"
-			android:textSize="11sp"
+			android:textSize="12sp"
 			android:textStyle="bold" />
 
 		<TextView
 			android:id="@+id/tab_theme_dark"
 			android:layout_width="0dp"
-			android:layout_height="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
 			android:layout_weight="1"
+			android:paddingHorizontal="2dp"
 			android:clickable="true"
 			android:focusable="true"
 			android:fontFamily="@font/jetbrains_mono"
@@ -86,14 +91,16 @@
 			android:letterSpacing="0.05"
 			android:text="☾ DARK"
 			android:textColor="@color/colorTextSecondary"
-			android:textSize="11sp"
+			android:textSize="12sp"
 			android:textStyle="bold" />
 
 		<TextView
 			android:id="@+id/tab_theme_system"
 			android:layout_width="0dp"
-			android:layout_height="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
 			android:layout_weight="1"
+			android:paddingHorizontal="2dp"
 			android:clickable="true"
 			android:focusable="true"
 			android:fontFamily="@font/jetbrains_mono"
@@ -101,7 +108,7 @@
 			android:letterSpacing="0.05"
 			android:text="AUTO"
 			android:textColor="@color/colorTextSecondary"
-			android:textSize="11sp"
+			android:textSize="12sp"
 			android:textStyle="bold" />
 	</LinearLayout>
 
@@ -115,12 +122,13 @@
 		android:letterSpacing="0.1"
 		android:text="READING FONT"
 		android:textColor="@color/colorTextTertiary"
-		android:textSize="10.5sp"
+		android:textSize="12sp"
 		android:textStyle="bold" />
 
 	<LinearLayout
 		android:layout_width="match_parent"
-		android:layout_height="42dp"
+		android:layout_height="wrap_content"
+		android:minHeight="48dp"
 		android:background="@drawable/bg_search_bar"
 		android:orientation="horizontal"
 		android:padding="3dp">
@@ -128,8 +136,10 @@
 		<TextView
 			android:id="@+id/tab_font_system"
 			android:layout_width="0dp"
-			android:layout_height="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
 			android:layout_weight="1"
+			android:paddingHorizontal="2dp"
 			android:clickable="true"
 			android:focusable="true"
 			android:gravity="center"
@@ -141,8 +151,10 @@
 		<TextView
 			android:id="@+id/tab_font_editorial"
 			android:layout_width="0dp"
-			android:layout_height="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
 			android:layout_weight="1"
+			android:paddingHorizontal="2dp"
 			android:clickable="true"
 			android:focusable="true"
 			android:includeFontPadding="false"
@@ -156,11 +168,13 @@
 		<TextView
 			android:id="@+id/tab_font_serif"
 			android:layout_width="0dp"
-			android:layout_height="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
 			android:layout_weight="1"
+			android:paddingHorizontal="2dp"
 			android:clickable="true"
 			android:focusable="true"
-			android:fontFamily="serif"
+			android:fontFamily="@font/crimson_pro"
 			android:gravity="center"
 			android:text="Classic"
 			android:textColor="@color/colorTextSecondary"
@@ -170,8 +184,10 @@
 		<TextView
 			android:id="@+id/tab_font_sans"
 			android:layout_width="0dp"
-			android:layout_height="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
 			android:layout_weight="1"
+			android:paddingHorizontal="2dp"
 			android:clickable="true"
 			android:focusable="true"
 			android:fontFamily="sans-serif-medium"
@@ -199,7 +215,7 @@
 			android:letterSpacing="0.1"
 			android:text="TYPE SIZE"
 			android:textColor="@color/colorTextTertiary"
-			android:textSize="10.5sp"
+			android:textSize="12sp"
 			android:textStyle="bold" />
 
 		<TextView
@@ -212,13 +228,14 @@
 			android:paddingVertical="2dp"
 			android:text="18 sp"
 			android:textColor="@color/colorAntiqueGold"
-			android:textSize="11sp"
+			android:textSize="12sp"
 			android:textStyle="bold" />
 	</LinearLayout>
 
 	<LinearLayout
 		android:layout_width="match_parent"
-		android:layout_height="44dp"
+		android:layout_height="wrap_content"
+		android:minHeight="48dp"
 		android:background="@drawable/bg_search_bar"
 		android:gravity="center_vertical"
 		android:orientation="horizontal"
@@ -227,7 +244,7 @@
 		<TextView
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:fontFamily="serif"
+			android:fontFamily="@font/crimson_pro"
 			android:text="A"
 			android:textColor="@color/colorTextSecondary"
 			android:textSize="13sp"
@@ -246,7 +263,7 @@
 		<TextView
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:fontFamily="serif"
+			android:fontFamily="@font/crimson_pro"
 			android:text="A"
 			android:textColor="@color/colorTextPrimary"
 			android:textSize="19sp"
