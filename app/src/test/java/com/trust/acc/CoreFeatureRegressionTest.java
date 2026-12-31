@@ -256,6 +256,36 @@ public class CoreFeatureRegressionTest {
     }
 
     @Test
+    public void formatHymnLineHtml_tracksMultiLineParenthesesAndResetsAtSectionHeaders() {
+        int[] depth = new int[]{0};
+        // Mirrors soc_hymns.json "264. Inside the Gate" wrapped harmony echo
+        assertEquals("Just inside the gate <i><font color='#6A6359'>(pearly</font></i><br>",
+                LyricsActivity.formatHymnLineHtml("Just inside the gate (pearly", "#7C5818", "#6A6359", depth));
+        assertEquals(1, depth[0]);
+        assertEquals("<i><font color='#6A6359'>gate)</font></i>;<br>",
+                LyricsActivity.formatHymnLineHtml("gate);", "#7C5818", "#6A6359", depth));
+        assertEquals(0, depth[0]);
+
+        // Nested parentheses stay styled until outermost ')' closes
+        assertEquals("<i><font color='#6A6359'>(outer (inner) tail</font></i><br>",
+                LyricsActivity.formatHymnLineHtml("(outer (inner) tail", "#7C5818", "#6A6359", depth));
+        assertEquals(1, depth[0]);
+        assertEquals("<i><font color='#6A6359'>end)</font></i>!<br>",
+                LyricsActivity.formatHymnLineHtml("end)!", "#7C5818", "#6A6359", depth));
+        assertEquals(0, depth[0]);
+
+        // Unclosed paren resets cleanly at [CHORUS] / blank line so subsequent stanzas stay undimmed
+        LyricsActivity.formatHymnLineHtml("Dangling (open", "#7C5818", "#6A6359", depth);
+        assertEquals(1, depth[0]);
+        assertEquals("<br>", LyricsActivity.formatHymnLineHtml("", "#7C5818", "#6A6359", depth));
+        assertEquals(0, depth[0]);
+        LyricsActivity.formatHymnLineHtml("Dangling (open", "#7C5818", "#6A6359", depth);
+        assertEquals("<br><font color='#7C5818'><b>— CHORUS —</b></font><br>",
+                LyricsActivity.formatHymnLineHtml("[CHORUS]", "#7C5818", "#6A6359", depth));
+        assertEquals(0, depth[0]);
+    }
+
+    @Test
     public void formatHymnLineHtml_stylesStandaloneStanzaNumbersAndHeadersInGold() {
         assertEquals("<font color='#7C5818'><b>1.</b></font><br>",
                 LyricsActivity.formatHymnLineHtml("1.", "#7C5818", "#6A6359"));

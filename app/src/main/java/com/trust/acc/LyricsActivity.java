@@ -29,7 +29,6 @@ public class LyricsActivity extends AppCompatActivity {
 
 	private static final String STATE_HYMN_INDEX = "state_hymn_index";
 	private static final String STATE_SCROLL_Y = "state_scroll_y";
-	private static final Pattern PAREN_PATTERN = Pattern.compile("\\(([^)]+)\\)");
 	private static final Pattern STANZA_NUM_PATTERN = Pattern.compile("^\\d+\\.$");
 
 	private LyricsBinding binding;
@@ -291,37 +290,67 @@ public class LyricsActivity extends AppCompatActivity {
 		UiFlowUtil.animatePageTurn(binding.vscroll1, slideDirection);
 	}
 
-	static String escapeHtml(String text) {
-		if (text == null || text.isEmpty()) return "";
-		StringBuilder out = new StringBuilder(text.length() + 16);
-		for (int i = 0; i < text.length(); i++) {
-			char c = text.charAt(i);
-			switch (c) {
-				case '&': out.append("&amp;"); break;
-				case '<': out.append("&lt;"); break;
-				case '>': out.append("&gt;"); break;
-				case '"': out.append("&quot;"); break;
-				case '\'': out.append("&#39;"); break;
-				default: out.append(c); break;
-			}
-		}
-		return out.toString();
+	static String formatHymnLineHtml(String rawLine, String goldHex, String echoHex) {
+		return formatHymnLineHtml(rawLine, goldHex, echoHex, new int[]{0});
 	}
 
-	static String formatHymnLineHtml(String rawLine, String goldHex, String echoHex) {
+	static String formatHymnLineHtml(String rawLine, String goldHex, String echoHex, int[] parenDepth) {
 		String line = rawLine != null ? rawLine.trim() : "";
 		if (line.equalsIgnoreCase("[CHORUS]") || line.equalsIgnoreCase("CHORUS:")) {
+			parenDepth[0] = 0;
 			return "<br><font color='" + goldHex + "'><b>— CHORUS —</b></font><br>";
 		}
 		if (line.equalsIgnoreCase("[REFRAIN]") || line.equalsIgnoreCase("REFRAIN:")) {
+			parenDepth[0] = 0;
 			return "<br><font color='" + goldHex + "'><b>— REFRAIN —</b></font><br>";
 		}
 		if (STANZA_NUM_PATTERN.matcher(line).matches()) {
+			parenDepth[0] = 0;
 			return "<font color='" + goldHex + "'><b>" + line + "</b></font><br>";
 		}
-		String encoded = escapeHtml(line);
-		encoded = PAREN_PATTERN.matcher(encoded).replaceAll("<i><font color='" + echoHex + "'>($1)</font></i>");
-		return encoded + "<br>";
+		if (line.isEmpty()) {
+			parenDepth[0] = 0;
+			return "<br>";
+		}
+		StringBuilder out = new StringBuilder(line.length() + 32);
+		boolean inEchoTag = false;
+		if (parenDepth[0] > 0) {
+			out.append("<i><font color='").append(echoHex).append("'>");
+			inEchoTag = true;
+		}
+		for (int i = 0; i < line.length(); i++) {
+			char c = line.charAt(i);
+			if (c == '(') {
+				if (parenDepth[0] == 0 && !inEchoTag) {
+					out.append("<i><font color='").append(echoHex).append("'>");
+					inEchoTag = true;
+				}
+				parenDepth[0]++;
+				out.append('(');
+			} else if (c == ')') {
+				out.append(')');
+				if (parenDepth[0] > 0) {
+					parenDepth[0]--;
+					if (parenDepth[0] == 0 && inEchoTag) {
+						out.append("</font></i>");
+						inEchoTag = false;
+					}
+				}
+			} else {
+				switch (c) {
+					case '&': out.append("&amp;"); break;
+					case '<': out.append("&lt;"); break;
+					case '>': out.append("&gt;"); break;
+					case '"': out.append("&quot;"); break;
+					case '\'': out.append("&#39;"); break;
+					default: out.append(c); break;
+				}
+			}
+		}
+		if (inEchoTag) {
+			out.append("</font></i>");
+		}
+		return out.append("<br>").toString();
 	}
 
 	/**
@@ -363,9 +392,10 @@ public class LyricsActivity extends AppCompatActivity {
 
 		String[] lines = raw.replace("\r\n", "\n").split("\n");
 		StringBuilder sb = new StringBuilder(raw.length() + 128);
+		int[] parenDepth = new int[]{0};
 
 		for (int i = 0; i < lines.length; i++) {
-			sb.append(formatHymnLineHtml(lines[i], goldHex, echoHex));
+			sb.append(formatHymnLineHtml(lines[i], goldHex, echoHex, parenDepth));
 		}
 
 		return Html.fromHtml(sb.toString(), Html.FROM_HTML_MODE_COMPACT);

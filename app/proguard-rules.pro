@@ -1,6 +1,7 @@
-# Preserve generic type signatures & annotations required by Gson TypeToken
+# Preserve generic type signatures, annotations, and enclosing class metadata required by Gson TypeToken
 -keepattributes Signature
 -keepattributes *Annotation*
+-keepattributes InnerClasses,EnclosingMethod
 
 # Preserve Gson-serialized data models
 -keep class com.trust.acc.SavedManager$Item { *; }

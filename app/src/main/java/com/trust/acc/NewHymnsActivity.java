@@ -122,7 +122,7 @@ public class NewHymnsActivity extends AppCompatActivity {
 					|| (uri != null && uri.toString().toLowerCase(Locale.ROOT).endsWith(".apk"))) {
 				new AlertDialog.Builder(this)
 						.setTitle("Cannot Install APK")
-						.setMessage("The Church of Christ Hymnal app cannot install or view APK applications. Please use Android's Package Installer.")
+						.setMessage("A Church Companion cannot install or view APK applications. Please use Android's Package Installer.")
 						.setPositiveButton("OK", null)
 						.show();
 				return;
@@ -616,7 +616,7 @@ public class NewHymnsActivity extends AppCompatActivity {
 						shareIntent.setType("application/octet-stream");
 						shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
 						shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Church Hymnal Update Pack");
-						shareIntent.putExtra(Intent.EXTRA_TEXT, "Here is the latest Church of Christ hymn update package (.acc). Open with the Church Hymnal app to import.");
+						shareIntent.putExtra(Intent.EXTRA_TEXT, "Here is the latest Church of Christ hymn update package (.acc). Open with A Church Companion to import.");
 						shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 						startActivity(Intent.createChooser(shareIntent, "Share Hymn Pack via WhatsApp or Files"));
 					} catch (Exception e) {
