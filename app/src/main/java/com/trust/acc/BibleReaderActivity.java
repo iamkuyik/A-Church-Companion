@@ -67,7 +67,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 	private String currentBookId = "10";
 	private String currentBookName = "Genesis";
 	private int currentChapterNumber = 1;
-	private int totalChaptersInBook = 50;
+	private int requestedChapterNumber = 1;
+	private int totalChaptersInBook = 0;
 	private String currentNameEfi = "GENESIS";
 	private String targetVerse = null;
 	private int pendingScrollIndex = -1;
@@ -76,6 +77,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 	private final HashSet<String> bookmarkedVersesInChapter = new HashSet<>();
 	private int selectableItemBackgroundResId = 0;
 	private GestureDetector gestureDetector;
+	private android.app.Dialog activeDialog;
+	private boolean isFirstResume = true;
 
 	private final ExecutorService chapterExecutor = Executors.newSingleThreadExecutor();
 	private final AtomicInteger loadSequence = new AtomicInteger(0);
@@ -108,10 +111,18 @@ public class BibleReaderActivity extends AppCompatActivity {
 		}
 	}
 
+	private void dismissActiveDialog() {
+		if (activeDialog != null && activeDialog.isShowing()) {
+			try { activeDialog.dismiss(); } catch (Exception ignored) {}
+		}
+		activeDialog = null;
+	}
+
 	@Override
 	protected void onDestroy() {
+		dismissActiveDialog();
 		loadSequence.incrementAndGet();
-		chapterExecutor.shutdownNow();
+		chapterExecutor.shutdown();
 		super.onDestroy();
 	}
 
@@ -140,17 +151,21 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 		// Bottom Chapter Navigation Bar (Prev / Chapter Jump / Next)
 		binding.btnPrevChapter.setOnClickListener(v -> {
-			if (currentChapterNumber > 1) {
+			int base = requestedChapterNumber > 0 ? requestedChapterNumber : currentChapterNumber;
+			if (base > 1) {
 				v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+				requestedChapterNumber = base - 1;
 				pendingSlideDirection = -1;
-				loadChapter(currentChapterNumber - 1);
+				loadChapter(requestedChapterNumber);
 			}
 		});
 		binding.btnNextChapter.setOnClickListener(v -> {
-			if (currentChapterNumber < totalChaptersInBook) {
+			int base = requestedChapterNumber > 0 ? requestedChapterNumber : currentChapterNumber;
+			if (totalChaptersInBook > 0 && base < totalChaptersInBook) {
 				v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+				requestedChapterNumber = base + 1;
 				pendingSlideDirection = 1;
-				loadChapter(currentChapterNumber + 1);
+				loadChapter(requestedChapterNumber);
 			}
 		});
 		binding.btnChapterJump.setOnClickListener(v -> showChapterJumpDialog());
@@ -180,17 +195,20 @@ public class BibleReaderActivity extends AppCompatActivity {
 						&& Math.abs(diffY) < verticalLockPx
 						&& Math.abs(diffX) > Math.abs(diffY) * 1.3f
 						&& Math.abs(velocityX) > velocityThresholdPx) {
+					int base = requestedChapterNumber > 0 ? requestedChapterNumber : currentChapterNumber;
 					if (diffX > 0) {
-						if (currentChapterNumber > 1) {
+						if (base > 1) {
 							binding.listview1.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+							requestedChapterNumber = base - 1;
 							pendingSlideDirection = -1;
-							loadChapter(currentChapterNumber - 1);
+							loadChapter(requestedChapterNumber);
 							return true;
 						}
-					} else if (currentChapterNumber < totalChaptersInBook) {
+					} else if (totalChaptersInBook > 0 && base < totalChaptersInBook) {
 						binding.listview1.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+						requestedChapterNumber = base + 1;
 						pendingSlideDirection = 1;
-						loadChapter(currentChapterNumber + 1);
+						loadChapter(requestedChapterNumber);
 						return true;
 					}
 				}
@@ -221,9 +239,13 @@ public class BibleReaderActivity extends AppCompatActivity {
 	}
 
 	private void updateChapterNavUi() {
-		binding.btnChapterJump.setText("CHAPTER " + currentChapterNumber + " OF " + totalChaptersInBook + " ▾");
+		if (totalChaptersInBook > 0) {
+			binding.btnChapterJump.setText("CHAPTER " + currentChapterNumber + " OF " + totalChaptersInBook + " ▾");
+		} else {
+			binding.btnChapterJump.setText("CHAPTER " + currentChapterNumber + " ▾");
+		}
 		boolean hasPrev = currentChapterNumber > 1;
-		boolean hasNext = currentChapterNumber < totalChaptersInBook;
+		boolean hasNext = totalChaptersInBook > 0 && currentChapterNumber < totalChaptersInBook;
 		binding.btnPrevChapter.setEnabled(hasPrev);
 		binding.btnPrevChapter.setAlpha(hasPrev ? 1.0f : 0.4f);
 		binding.btnNextChapter.setEnabled(hasNext);
@@ -257,27 +279,15 @@ public class BibleReaderActivity extends AppCompatActivity {
 			}
 		}
 
-		boolean resolvedCount = false;
 		if (chapCountExtra != null && !chapCountExtra.isEmpty()) {
 			try {
 				int parsed = (int) Double.parseDouble(chapCountExtra);
 				if (parsed > 0) {
 					totalChaptersInBook = parsed;
-					resolvedCount = true;
 				}
 			} catch (Exception ignored) {}
 		}
-		if (!resolvedCount) {
-			final int bookIdInt = parseBookId();
-			AccApplication.ioExecutor().execute(() -> {
-				int count = AssetUtil.getBookChapterCount(getApplicationContext(), bookIdInt);
-				runOnUiThread(() -> {
-					if (isFinishing() || isDestroyed()) return;
-					totalChaptersInBook = count;
-					updateChapterNavUi();
-				});
-			});
-		}
+		requestedChapterNumber = currentChapterNumber;
 
 		updateChapterNavUi();
 		updateHeaderSubtitle();
@@ -298,7 +308,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 	}
 
 	private void showTypographyPopover() {
-		TypographyHelper.showTypographyDialog(this, (int) size, new TypographyHelper.OnTypographyChangeListener() {
+		dismissActiveDialog();
+		activeDialog = TypographyHelper.showTypographyDialog(this, (int) size, new TypographyHelper.OnTypographyChangeListener() {
 			@Override
 			public void onFontSizeChanged(int newSizeSp) {
 				size = newSizeSp;
@@ -458,10 +469,12 @@ public class BibleReaderActivity extends AppCompatActivity {
 		}
 
 		ScrollView scrollView = new ScrollView(this);
-		int maxGridHeight = Math.min(dp(360), (int) (getResources().getDisplayMetrics().heightPixels * 0.55f));
+		int maxGridHeight = Math.min(dp(360), (int) (getResources().getDisplayMetrics().heightPixels * 0.50f));
+		int rows = (totalChaptersInBook + 4) / 5;
+		int estGridHeight = rows * dp(52);
 		LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT,
-				totalChaptersInBook > 30 ? maxGridHeight : ViewGroup.LayoutParams.WRAP_CONTENT);
+				estGridHeight > maxGridHeight ? maxGridHeight : ViewGroup.LayoutParams.WRAP_CONTENT);
 		scrollView.setLayoutParams(scrollLp);
 
 		LinearLayout gridContainer = new LinearLayout(this);
@@ -499,6 +512,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 			cell.setOnClickListener(v -> {
 				dialog.dismiss();
 				if (targetCh != currentChapterNumber) {
+					requestedChapterNumber = targetCh;
 					loadChapter(targetCh);
 				}
 			});
@@ -539,6 +553,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 		btnClose.setLayoutParams(closeLp);
 		rootCard.addView(btnClose);
 
+		dismissActiveDialog();
+		activeDialog = dialog;
 		dialog.show();
 	}
 
@@ -552,6 +568,9 @@ public class BibleReaderActivity extends AppCompatActivity {
 		if (dialog.getWindow() != null) {
 			dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
 		}
+
+		dismissActiveDialog();
+		activeDialog = dialog;
 
 		final List<BibleVersion> allVersions = getAvailableVersions();
 		final Typeface serifFace = ResourcesCompat.getFont(this, R.font.crimson_pro);
@@ -848,6 +867,9 @@ public class BibleReaderActivity extends AppCompatActivity {
 			try {
 				final Context appCtx = getApplicationContext();
 				int targetBook = parseBookId();
+				final int resolvedTotalChapters = totalChaptersInBook > 0
+						? totalChaptersInBook
+						: AssetUtil.getBookChapterCount(appCtx, targetBook);
 				final ArrayList<HashMap<String, Object>> tempMap =
 						AssetUtil.getChapterVerses(appCtx, targetBook, requestedChapter);
 				final List<BibleVersion> resolvedVersions = BibleVersion.getSupportedVersions(appCtx);
@@ -867,6 +889,9 @@ public class BibleReaderActivity extends AppCompatActivity {
 				runOnUiThread(() -> {
 					if (isFinishing() || isDestroyed() || seq != loadSequence.get()) return;
 					availableVersions = resolvedVersions;
+					if (resolvedTotalChapters > 0 && totalChaptersInBook != resolvedTotalChapters) {
+						totalChaptersInBook = resolvedTotalChapters;
+					}
 					if (!resolvedSingleId.equals(activeVersionId)
 							|| !resolvedPrimaryId.equals(parallelPrimaryId)
 							|| !finalSecondaryId.equals(parallelSecondaryId)) {
@@ -879,6 +904,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 					pendingSlideDirection = 0;
 					if (!tempMap.isEmpty()) {
 						currentChapterNumber = requestedChapter;
+						requestedChapterNumber = requestedChapter;
 						reloadBookmarkedVerses();
 						binding.headerTitle.setText(currentBookName + " " + currentChapterNumber);
 						updateHeaderSubtitle();
@@ -925,6 +951,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 						}
 						UiFlowUtil.animatePageTurn(binding.listview1, slideDir);
 					} else {
+						requestedChapterNumber = currentChapterNumber;
+						updateChapterNavUi();
 						Toast.makeText(getApplicationContext(), "End of book reached", Toast.LENGTH_SHORT).show();
 					}
 					binding.progressbar1.setVisibility(View.GONE);
@@ -935,6 +963,7 @@ public class BibleReaderActivity extends AppCompatActivity {
 				Log.e("BibleReaderActivity", "Failed to load chapter " + requestedChapter, e);
 				runOnUiThread(() -> {
 					if (isFinishing() || isDestroyed() || seq != loadSequence.get()) return;
+					requestedChapterNumber = currentChapterNumber;
 					pendingSlideDirection = 0;
 					Toast.makeText(getApplicationContext(), "Unable to load this chapter. Please try again.", Toast.LENGTH_SHORT).show();
 					binding.progressbar1.setVisibility(View.GONE);
@@ -948,6 +977,10 @@ public class BibleReaderActivity extends AppCompatActivity {
 	protected void onResume() {
 		super.onResume();
 		SystemBarUtil.updateSystemBarAppearance(this);
+		if (isFirstResume) {
+			isFirstResume = false;
+			return;
+		}
 		reloadTypographyPreferences();
 		reloadBookmarkedVerses();
 		updateBookmarkIcon();
@@ -1048,7 +1081,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 
 		scrollView.addView(layout);
 
-		new AlertDialog.Builder(this)
+		dismissActiveDialog();
+		activeDialog = new AlertDialog.Builder(this)
 				.setTitle(citation + " • Translations")
 				.setView(scrollView)
 				.setPositiveButton("Close", null)
@@ -1108,7 +1142,8 @@ public class BibleReaderActivity extends AppCompatActivity {
 				startActivity(Intent.createChooser(shareIntent, "Share Scripture"));
 			}
 		});
-		builder.show();
+		dismissActiveDialog();
+		activeDialog = builder.show();
 	}
 
 	private void toggleVerseBookmark(String verseNum, String primaryText, String secondaryText) {

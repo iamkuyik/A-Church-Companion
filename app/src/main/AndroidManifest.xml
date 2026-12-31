@@ -15,7 +15,7 @@
 
 		<activity
 			android:name=".MainActivity"
-			android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+			android:configChanges="keyboardHidden"
 			android:hardwareAccelerated="true"
 			android:windowSoftInputMode="stateHidden"
 			android:exported="true">
@@ -27,6 +27,7 @@
 
 		<activity
 			android:name=".NewHymnsActivity"
+			android:launchMode="singleTop"
 			android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
 			android:hardwareAccelerated="true"
 			android:windowSoftInputMode="stateHidden"
@@ -60,50 +61,50 @@
 				<data android:mimeType="application/zip" />
 				<data android:mimeType="application/x-zip-compressed" />
 				<data android:pathPattern=".*\\.acc" />
-				<data android:pathPattern=".*\\..*\\.acc" />
+				<data android:pathAdvancedPattern=".*\\.acc" />
 				<data android:pathPattern=".*\\.hymn" />
-				<data android:pathPattern=".*\\..*\\.hymn" />
+				<data android:pathAdvancedPattern=".*\\.hymn" />
 			</intent-filter>
 		</activity>
 
 		<activity
 			android:name=".EfikHymnsActivity"
-			android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+			android:configChanges="keyboardHidden"
 			android:exported="false"
 			android:hardwareAccelerated="true"
 			android:windowSoftInputMode="stateHidden" />
 
 		<activity
 			android:name=".LyricsActivity"
-			android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+			android:configChanges="keyboardHidden"
 			android:exported="false"
 			android:hardwareAccelerated="true"
 			android:windowSoftInputMode="stateHidden" />
 
 		<activity
 			android:name=".SocHymnsActivity"
-			android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+			android:configChanges="keyboardHidden"
 			android:exported="false"
 			android:hardwareAccelerated="true"
 			android:windowSoftInputMode="stateHidden" />
 
 		<activity
 			android:name=".BibleBooksActivity"
-			android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+			android:configChanges="keyboardHidden"
 			android:exported="false"
 			android:hardwareAccelerated="true"
 			android:windowSoftInputMode="stateHidden" />
 
 		<activity
 			android:name=".BibleChaptersActivity"
-			android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+			android:configChanges="keyboardHidden"
 			android:exported="false"
 			android:hardwareAccelerated="true"
 			android:windowSoftInputMode="stateHidden" />
 
 		<activity
 			android:name=".BibleReaderActivity"
-			android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+			android:configChanges="keyboardHidden"
 			android:exported="false"
 			android:hardwareAccelerated="true"
 			android:windowSoftInputMode="stateHidden" />
@@ -117,7 +118,7 @@
 
 		<activity
 			android:name=".SavedActivity"
-			android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+			android:configChanges="keyboardHidden"
 			android:exported="false"
 			android:hardwareAccelerated="true"
 			android:windowSoftInputMode="stateHidden" />

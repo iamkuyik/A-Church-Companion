@@ -82,6 +82,11 @@ public final class SystemBarUtil {
             boolean isNight = isNightMode(activity);
             insetsController.setAppearanceLightStatusBars(!isNight);
             insetsController.setAppearanceLightNavigationBars(!isNight);
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 && !isNight) {
+                window.setNavigationBarColor(0x66000000);
+            } else {
+                window.setNavigationBarColor(Color.TRANSPARENT);
+            }
         }
     }
 

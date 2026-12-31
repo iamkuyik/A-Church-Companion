@@ -21,6 +21,7 @@ public class SavedActivity extends AppCompatActivity {
     private SavedActivityBinding binding;
     private final ArrayList<SavedManager.Item> savedList = new ArrayList<>();
     private SavedAdapter adapter;
+    private AlertDialog activeDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,7 +68,8 @@ public class SavedActivity extends AppCompatActivity {
             if (position < 0 || position >= savedList.size()) return false;
             final SavedManager.Item item = savedList.get(position);
             if (item == null) return false;
-            new AlertDialog.Builder(SavedActivity.this)
+            if (activeDialog != null && activeDialog.isShowing()) activeDialog.dismiss();
+            activeDialog = new AlertDialog.Builder(SavedActivity.this)
                 .setTitle(item.title)
                 .setMessage("Remove this bookmark?")
                 .setPositiveButton("Remove", (dialog, which) -> {
@@ -86,6 +88,15 @@ public class SavedActivity extends AppCompatActivity {
         super.onResume();
         SystemBarUtil.updateSystemBarAppearance(this);
         loadSavedItems();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (activeDialog != null && activeDialog.isShowing()) {
+            try { activeDialog.dismiss(); } catch (Exception ignored) {}
+        }
+        activeDialog = null;
+        super.onDestroy();
     }
 
     private void loadSavedItems() {

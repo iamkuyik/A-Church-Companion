@@ -6,9 +6,11 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.GestureDetector;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 import android.widget.Toast;
@@ -64,6 +66,18 @@ public class BibleBooksActivity extends AppCompatActivity {
 		SystemBarUtil.updateSystemBarAppearance(this);
 	}
 
+	private void openBook(HashMap<String, Object> book) {
+		UiFlowUtil.hideKeyboard(this, binding.etSearch);
+		Intent intent = new Intent(this, BibleChaptersActivity.class);
+		intent.putExtra("book_id", book.get("id") != null ? book.get("id").toString() : "10");
+		intent.putExtra("book_name", book.get("name_en") != null ? book.get("name_en").toString() : "");
+		if (book.get("name_efi") != null) {
+			intent.putExtra("name_efi", book.get("name_efi").toString());
+		}
+		intent.putExtra("chapter_count", book.get("chapters") != null ? book.get("chapters").toString() : "1");
+		startActivity(intent);
+	}
+
 	private void initialize() {
 		binding.btnBack.setOnClickListener(_v -> finish());
 
@@ -82,6 +96,20 @@ public class BibleBooksActivity extends AppCompatActivity {
 		binding.btnClearSearch.setOnClickListener(clearSearchListener);
 		binding.btnClearEmpty.setOnClickListener(clearSearchListener);
 
+		binding.etSearch.setOnEditorActionListener((v, actionId, event) -> {
+			boolean isSubmit = actionId == EditorInfo.IME_ACTION_SEARCH
+					|| actionId == EditorInfo.IME_ACTION_DONE
+					|| (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+					&& event.getAction() == KeyEvent.ACTION_DOWN);
+			if (!isSubmit) return false;
+			if (books_list.size() == 1) {
+				openBook(books_list.get(0));
+			} else {
+				UiFlowUtil.hideKeyboard(this, binding.etSearch);
+			}
+			return true;
+		});
+
 		binding.etSearch.addTextChangedListener(new TextWatcher() {
 			@Override
 			public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -97,15 +125,7 @@ public class BibleBooksActivity extends AppCompatActivity {
 
 		binding.listview1.setOnItemClickListener((parent, view, position, id) -> {
 			if (position < 0 || position >= books_list.size()) return;
-			HashMap<String, Object> book = books_list.get(position);
-			Intent intent = new Intent(this, BibleChaptersActivity.class);
-			intent.putExtra("book_id", book.get("id") != null ? book.get("id").toString() : "10");
-			intent.putExtra("book_name", book.get("name_en") != null ? book.get("name_en").toString() : "");
-			if (book.get("name_efi") != null) {
-				intent.putExtra("name_efi", book.get("name_efi").toString());
-			}
-			intent.putExtra("chapter_count", book.get("chapters") != null ? book.get("chapters").toString() : "1");
-			startActivity(intent);
+			openBook(books_list.get(position));
 		});
 		UiFlowUtil.hideKeyboardOnScroll(this, binding.listview1, binding.etSearch);
 

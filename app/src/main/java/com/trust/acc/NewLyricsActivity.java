@@ -1,6 +1,7 @@
 package com.trust.acc;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -31,6 +32,9 @@ public class NewLyricsActivity extends AppCompatActivity {
 	private static final String STATE_HYMN_INDEX = "state_hymn_index";
 	private static final String STATE_SHOWING_PDF = "state_showing_pdf";
 	private static final String STATE_SCROLL_Y = "state_scroll_y";
+	private static final String STATE_HYMN_TITLE = "state_hymn_title";
+	private static final String STATE_HYMN_LYRICS = "state_hymn_lyrics";
+	private static final String STATE_HYMN_PDF = "state_hymn_pdf";
 
 	private NewLyricsBinding binding;
 	private double size = 18;
@@ -38,6 +42,7 @@ public class NewLyricsActivity extends AppCompatActivity {
 	private String hymnLyrics = "";
 	private String hymnPDF = "";
 	private PdfPageAdapter currentPdfAdapter;
+	private Dialog activeDialog;
 	private boolean isShowingPdf = false;
 	private boolean pdfAvailableLocally = false;
 
@@ -64,6 +69,9 @@ public class NewLyricsActivity extends AppCompatActivity {
 		super.onSaveInstanceState(outState);
 		outState.putInt(STATE_HYMN_INDEX, currentHymnIndex);
 		outState.putBoolean(STATE_SHOWING_PDF, isShowingPdf);
+		outState.putString(STATE_HYMN_TITLE, hymnTitle);
+		outState.putString(STATE_HYMN_LYRICS, hymnLyrics);
+		outState.putString(STATE_HYMN_PDF, hymnPDF);
 		if (binding != null) {
 			outState.putInt(STATE_SCROLL_Y, binding.scrollLyrics.getScrollY());
 		}
@@ -143,13 +151,21 @@ public class NewLyricsActivity extends AppCompatActivity {
 		});
 	}
 
+	private void dismissActiveDialog() {
+		if (activeDialog != null && activeDialog.isShowing()) {
+			try { activeDialog.dismiss(); } catch (Exception ignored) {}
+		}
+		activeDialog = null;
+	}
+
 	private void showShareOptionsDialog() {
 		String title = hymnTitle != null ? hymnTitle.trim() : "";
 		String lyrics = hymnLyrics != null ? hymnLyrics.trim() : "";
 		if (title.isEmpty() && lyrics.isEmpty()) return;
 		final String formatted = LyricsActivity.formatHymnForShare(title, lyrics);
 		String[] options = new String[]{"Share Hymn", "Copy Lyrics"};
-		new AlertDialog.Builder(this)
+		dismissActiveDialog();
+		activeDialog = new AlertDialog.Builder(this)
 				.setTitle(title.isEmpty() ? "Hymn" : title)
 				.setItems(options, (dialog, which) -> {
 					if (which == 0) {
@@ -170,7 +186,8 @@ public class NewLyricsActivity extends AppCompatActivity {
 	}
 
 	private void showScorePackPrompt() {
-		new AlertDialog.Builder(this)
+		dismissActiveDialog();
+		activeDialog = new AlertDialog.Builder(this)
 				.setTitle("Musical Score Not Installed")
 				.setMessage("Musical score PDFs can be imported offline via .acc packs.\n\nUse the + button on the New Hymns screen to import a hymn or musical score pack.")
 				.setPositiveButton("OK", null)
@@ -199,7 +216,8 @@ public class NewLyricsActivity extends AppCompatActivity {
 	}
 
 	private void showTypographyPopover() {
-		TypographyHelper.showTypographyDialog(this, (int) size, new TypographyHelper.OnTypographyChangeListener() {
+		dismissActiveDialog();
+		activeDialog = TypographyHelper.showTypographyDialog(this, (int) size, new TypographyHelper.OnTypographyChangeListener() {
 			@Override
 			public void onFontSizeChanged(int newSizeSp) {
 				size = newSizeSp;
@@ -232,6 +250,11 @@ public class NewLyricsActivity extends AppCompatActivity {
 	@Override
 	public void onConfigurationChanged(@NonNull Configuration newConfig) {
 		super.onConfigurationChanged(newConfig);
+		View lyricsContent = binding.scrollLyrics.getChildAt(0);
+		if (lyricsContent != null) {
+			int padH = getResources().getDimensionPixelSize(R.dimen.lyrics_horizontal_padding);
+			lyricsContent.setPadding(padH, lyricsContent.getPaddingTop(), padH, lyricsContent.getPaddingBottom());
+		}
 		if (currentPdfAdapter != null) {
 			int newWidth = getResources().getDisplayMetrics().widthPixels;
 			currentPdfAdapter.updateScreenWidth(newWidth);
@@ -264,23 +287,31 @@ public class NewLyricsActivity extends AppCompatActivity {
 		final int restoredIndex = savedInstanceState != null ? savedInstanceState.getInt(STATE_HYMN_INDEX, -1) : -1;
 		final boolean restorePdf = savedInstanceState != null && savedInstanceState.getBoolean(STATE_SHOWING_PDF, false);
 		final int restoredScrollY = savedInstanceState != null ? savedInstanceState.getInt(STATE_SCROLL_Y, 0) : 0;
+		final String restoredTitle = savedInstanceState != null ? savedInstanceState.getString(STATE_HYMN_TITLE, "") : "";
+		final String restoredLyrics = savedInstanceState != null ? savedInstanceState.getString(STATE_HYMN_LYRICS, "") : "";
+		final String restoredPdf = savedInstanceState != null ? savedInstanceState.getString(STATE_HYMN_PDF, "") : "";
 
 		applyTypographyPreferences();
 
-		if (restoredIndex == -1) {
+		// Always render immediately (from saved state or intent fallback) so theme switches never flash blank/dummy text
+		if (savedInstanceState != null && !restoredTitle.isEmpty()) {
+			hymnTitle = restoredTitle;
+			hymnLyrics = restoredLyrics;
+			hymnPDF = restoredPdf;
+		} else {
 			hymnTitle = passedTitle != null ? passedTitle : "New Hymn";
 			hymnLyrics = passedLyrics != null ? passedLyrics : "";
 			hymnPDF = passedPdf != null ? passedPdf : "";
-			binding.txtTitle.setText(hymnTitle);
-			binding.tvBodyTitle.setText(hymnTitle);
-			binding.txtLyrics.setText(LyricsActivity.formatHymnLyrics(this, hymnLyrics));
-			updateScoreButtonState();
-			updateBookmarkIcon();
-			if (restorePdf && pdfAvailableLocally) {
-				openPdfScoreView();
-			} else if (restoredScrollY > 0) {
-				binding.scrollLyrics.post(() -> binding.scrollLyrics.scrollTo(0, restoredScrollY));
-			}
+		}
+		binding.txtTitle.setText(hymnTitle);
+		binding.tvBodyTitle.setText(hymnTitle);
+		binding.txtLyrics.setText(LyricsActivity.formatHymnLyrics(this, hymnLyrics));
+		updateScoreButtonState();
+		updateBookmarkIcon();
+		if (restorePdf && pdfAvailableLocally) {
+			openPdfScoreView();
+		} else if (restoredScrollY > 0) {
+			binding.scrollLyrics.post(() -> binding.scrollLyrics.scrollTo(0, restoredScrollY));
 		}
 
 		AccApplication.ioExecutor().execute(() -> {
@@ -306,7 +337,7 @@ public class NewLyricsActivity extends AppCompatActivity {
 				masterHymns = loaded;
 				if (finalIdx != -1) {
 					currentHymnIndex = finalIdx;
-					if (restoredIndex != -1) {
+					if (restoredIndex != -1 && restoredTitle.isEmpty()) {
 						displayHymn(finalIdx);
 						if (restorePdf && pdfAvailableLocally) {
 							openPdfScoreView();
@@ -472,6 +503,7 @@ public class NewLyricsActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		dismissActiveDialog();
 		releasePdfAdapter();
 		super.onDestroy();
 	}
