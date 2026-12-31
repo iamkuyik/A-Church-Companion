@@ -341,4 +341,92 @@ public class CoreFeatureRegressionTest {
         assertEquals("edisana ngwed abasi nnyin o u e o n",
                 EfikHymnsActivity.normalizeEfik("Edisana Ŋwed Abasi N̄nyịn Ɔ Ụ Ẹ Ọ Ñ"));
     }
+
+    @Test
+    public void hymnRepository_exportManifestRoundTripsCategoryForSocAndEfik() throws Exception {
+        com.google.gson.Gson gson = new com.google.gson.Gson();
+        ArrayList<HashMap<String, Object>> socItems = new ArrayList<>();
+        HashMap<String, Object> soc = new HashMap<>();
+        soc.put("Title", "44. Beyond the Sunset");
+        soc.put("Lyrics", "Beyond the sunset");
+        soc.put("_parsed_num", "44");
+        socItems.add(soc);
+
+        String socJson = gson.toJson(HymnRepository.buildExportManifest(HymnRepository.CATEGORY_SOC, socItems));
+        List<HashMap<String, Object>> parsedSoc = HymnRepository.parseHymnsJsonStatic(socJson);
+        assertEquals(1, parsedSoc.size());
+        assertEquals(HymnRepository.CATEGORY_SOC, parsedSoc.get(0).get("category"));
+        assertEquals("44. Beyond the Sunset", parsedSoc.get(0).get("Title"));
+        assertFalse(parsedSoc.get(0).containsKey("_parsed_num"));
+
+        ArrayList<HashMap<String, Object>> efikItems = new ArrayList<>();
+        HashMap<String, Object> efik = new HashMap<>();
+        efik.put("Title", "1. Edisana");
+        efik.put("Lyrics", "Efik lyrics");
+        efikItems.add(efik);
+
+        String efikJson = gson.toJson(HymnRepository.buildExportManifest(HymnRepository.CATEGORY_EFIK, efikItems));
+        List<HashMap<String, Object>> parsedEfik = HymnRepository.parseHymnsJsonStatic(efikJson);
+        assertEquals(1, parsedEfik.size());
+        assertEquals(HymnRepository.CATEGORY_EFIK, parsedEfik.get(0).get("category"));
+        assertEquals("1. Edisana", parsedEfik.get(0).get("Title"));
+    }
+
+    @Test
+    public void hymnRepository_parseHymnsJsonRejectsBlankTitlesAndNonObjectEntries() throws Exception {
+        List<HashMap<String, Object>> generic =
+                HymnRepository.parseHymnsJsonStatic("[{\"id\": 1, \"name\": \"config\"}, \"bad\", {\"Title\": \"   \", \"Lyrics\": \"x\"}]");
+        assertTrue(generic.isEmpty());
+
+        List<HashMap<String, Object>> mixed =
+                HymnRepository.parseHymnsJsonStatic("{\"hymns\": [{\"Title\": \"Valid Hymn\", \"Lyrics\": \"Line\"}, {\"id\": 2}]}");
+        assertEquals(1, mixed.size());
+        assertEquals("Valid Hymn", mixed.get(0).get("Title"));
+        assertEquals(HymnRepository.CATEGORY_NEW, mixed.get(0).get("category"));
+    }
+
+    @Test
+    public void hymnRepository_skipsMacOsMetadataAndValidatesPdfHeader() throws Exception {
+        assertTrue(HymnRepository.isIgnoredZipMetadataEntry("__MACOSX/._bible_bilingual.db"));
+        assertTrue(HymnRepository.isIgnoredZipMetadataEntry("folder/__MACOSX/score.pdf"));
+        assertTrue(HymnRepository.isIgnoredZipMetadataEntry("./._hymns.json"));
+        assertTrue(HymnRepository.isIgnoredZipMetadataEntry("._SCORE.pdf"));
+        assertFalse(HymnRepository.isIgnoredZipMetadataEntry("bible_bilingual.db"));
+        assertFalse(HymnRepository.isIgnoredZipMetadataEntry("scores/ALL HAIL.pdf"));
+
+        java.io.File validPdf = java.io.File.createTempFile("acc_valid_", ".pdf");
+        java.io.File fakePdf = java.io.File.createTempFile("acc_fake_", ".pdf");
+        try {
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(validPdf)) {
+                fos.write("%PDF-1.7\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            }
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(fakePdf)) {
+                fos.write("NOTAPDF".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            }
+            assertTrue(HymnRepository.hasPdfHeader(validPdf));
+            assertFalse(HymnRepository.hasPdfHeader(fakePdf));
+            assertFalse(HymnRepository.hasPdfHeader(null));
+        } finally {
+            validPdf.delete();
+            fakePdf.delete();
+        }
+    }
+
+    @Test
+    public void assetUtil_hasRequiredVerseColumnsValidatesCompleteSchema() {
+        java.util.Set<String> valid = new java.util.HashSet<>(
+                java.util.Arrays.asList("book", "chapter", "verse", "efi", "kjv", "bbe", "rsv", "niv"));
+        assertTrue(AssetUtil.hasRequiredVerseColumns(valid));
+        assertEquals(5, AssetUtil.countSupportedTranslations(valid));
+        assertEquals("Efik, KJV, RSV, BBE, NIV", AssetUtil.formatTranslationsSummary(valid));
+
+        java.util.Set<String> missingBbe = new java.util.HashSet<>(
+                java.util.Arrays.asList("book", "chapter", "verse", "efi", "kjv"));
+        assertFalse(AssetUtil.hasRequiredVerseColumns(missingBbe));
+
+        java.util.Set<String> missingBook = new java.util.HashSet<>(
+                java.util.Arrays.asList("chapter", "verse", "efi", "kjv", "bbe"));
+        assertFalse(AssetUtil.hasRequiredVerseColumns(missingBook));
+        assertFalse(AssetUtil.hasRequiredVerseColumns(new java.util.HashSet<>()));
+    }
 }

@@ -7,10 +7,11 @@ import android.provider.OpenableColumns;
 import android.util.Log;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
-
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
@@ -25,9 +26,9 @@ import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -111,6 +112,18 @@ public class HymnRepository {
                 }
             }
         }
+        File exportsDir = new File(cacheDir, "exports");
+        if (exportsDir.isDirectory()) {
+            File[] staleExports = exportsDir.listFiles();
+            if (staleExports != null) {
+                long exportCutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L; // >24h old
+                for (File f : staleExports) {
+                    if (f.isFile() && f.lastModified() < exportCutoff) {
+                        f.delete();
+                    }
+                }
+            }
+        }
     }
 
     private void ensureDirectories() {
@@ -146,10 +159,12 @@ public class HymnRepository {
         public int updatedHymnsCount = 0;
         public int scoresCount = 0;
         public boolean hasBibleDatabase = false;
+        public int bibleTranslationCount = 0;
+        public String bibleTranslationsSummary = "";
         public String targetCategory = CATEGORY_NEW;
         public List<HymnPreviewItem> items = new ArrayList<>();
 
-        Map<String, ArrayList<HashMap<String, Object>>> toSave = new HashMap<>();
+        List<HashMap<String, Object>> incomingHymns = new ArrayList<>();
         File stagingDir = null;
         Map<String, File> stagedScoreFiles = new HashMap<>();
         File stagedBibleDbFile = null;
@@ -649,7 +664,11 @@ public class HymnRepository {
     }
 
     private synchronized boolean saveCustomHymns(String category, ArrayList<HashMap<String, Object>> items) {
-        category = sanitizeCategory(category, CATEGORY_NEW);
+        return saveCustomHymnsBatch(Collections.singletonMap(sanitizeCategory(category, CATEGORY_NEW), items));
+    }
+
+    private synchronized boolean saveCustomHymnsBatch(Map<String, ArrayList<HashMap<String, Object>>> updates) {
+        if (updates == null || updates.isEmpty()) return true;
         File file = new File(mContext.getFilesDir(), CUSTOM_HYMNS_FILE);
         HashMap<String, ArrayList<HashMap<String, Object>>> store;
 
@@ -666,32 +685,50 @@ public class HymnRepository {
             store = new HashMap<>();
         }
 
-        ArrayList<HashMap<String, Object>> cleanItems = new ArrayList<>(items.size());
-        for (HashMap<String, Object> item : items) {
-            HashMap<String, Object> copy = new HashMap<>();
-            for (Map.Entry<String, Object> e : item.entrySet()) {
-                if (!e.getKey().startsWith("_")) {
-                    copy.put(e.getKey(), e.getValue());
+        List<String> touchedCategories = new ArrayList<>(updates.size());
+        for (Map.Entry<String, ArrayList<HashMap<String, Object>>> update : updates.entrySet()) {
+            String category = sanitizeCategory(update.getKey(), CATEGORY_NEW);
+            ArrayList<HashMap<String, Object>> items = update.getValue() != null ? update.getValue() : new ArrayList<>();
+            ArrayList<HashMap<String, Object>> cleanItems = new ArrayList<>(items.size());
+            for (HashMap<String, Object> item : items) {
+                if (item == null) continue;
+                HashMap<String, Object> copy = new HashMap<>();
+                for (Map.Entry<String, Object> e : item.entrySet()) {
+                    if (e.getKey() != null && !e.getKey().startsWith("_")) {
+                        copy.put(e.getKey(), e.getValue());
+                    }
                 }
+                copy.put("category", category);
+                cleanItems.add(copy);
             }
-            cleanItems.add(copy);
+            store.put(category, cleanItems);
+            touchedCategories.add(category);
         }
-        store.put(category, cleanItems);
 
         File tempFile = new File(mContext.getFilesDir(), CUSTOM_HYMNS_FILE + ".tmp");
+        File backupFile = new File(mContext.getFilesDir(), CUSTOM_HYMNS_FILE + ".bak");
         boolean replaced = false;
         try {
+            if (backupFile.exists()) backupFile.delete();
             try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(tempFile), StandardCharsets.UTF_8)) {
                 mGson.toJson(store, writer);
                 writer.flush();
             }
             replaced = tempFile.renameTo(file);
             if (!replaced) {
-                if (file.exists()) file.delete();
-                replaced = tempFile.renameTo(file);
+                boolean backedUp = !file.exists() || file.renameTo(backupFile);
+                if (backedUp) {
+                    replaced = tempFile.renameTo(file);
+                    if (!replaced && backupFile.exists()) {
+                        backupFile.renameTo(file);
+                    }
+                }
             }
             if (replaced) {
-                mMergedCache.remove(category);
+                if (backupFile.exists()) backupFile.delete();
+                for (String cat : touchedCategories) {
+                    mMergedCache.remove(cat);
+                }
             }
             return replaced;
         } catch (IOException e) {
@@ -702,6 +739,14 @@ public class HymnRepository {
                 tempFile.delete();
             }
         }
+    }
+
+    String findExistingHymnTitle(String category, String title) {
+        if (title == null || title.trim().isEmpty()) return null;
+        String sanitized = sanitizeCategory(category, CATEGORY_NEW);
+        ArrayList<HashMap<String, Object>> merged = getHymns(sanitized);
+        int idx = findMatchingHymnIndex(sanitized, merged, title.trim());
+        return idx >= 0 ? getTitle(merged.get(idx)) : null;
     }
 
     public synchronized boolean addOrUpdateHymn(String category, String title, String lyrics, String pdfFileName) {
@@ -727,6 +772,7 @@ public class HymnRepository {
         newItem.put("Title", trimmedTitle);
         newItem.put("Lyrics", lyrics != null ? lyrics : "");
         newItem.put("PDF_File", resolvedPdf);
+        newItem.put("category", category);
 
         int index = findMatchingHymnIndex(category, customList, trimmedTitle);
         if (index >= 0) {
@@ -828,7 +874,7 @@ public class HymnRepository {
                         cleanupStaging(preview);
                         return HymnPackagePreview.failure("Package exceeds maximum allowed file count (" + MAX_ZIP_ENTRIES + ").");
                     }
-                    if (entry.isDirectory()) {
+                    if (entry.isDirectory() || isIgnoredZipMetadataEntry(entry.getName())) {
                         zis.closeEntry();
                         continue;
                     }
@@ -841,6 +887,11 @@ public class HymnRepository {
                     }
 
                     if (lowerName.endsWith(".json")) {
+                        if (preferredJsonManifest != null
+                                || (!"hymns.json".equals(lowerName) && fallbackJsonManifest != null)) {
+                            zis.closeEntry();
+                            continue;
+                        }
                         ByteArrayOutputStream jsonBuf = new ByteArrayOutputStream();
                         int len;
                         long jsonBytes = 0;
@@ -876,8 +927,17 @@ public class HymnRepository {
                                 fos.write(buf, 0, len);
                             }
                         }
+                        if (!hasPdfHeader(outFile)) {
+                            outFile.delete();
+                            zis.closeEntry();
+                            continue;
+                        }
                         preview.stagedScoreFiles.put(safeName, outFile);
                     } else if (lowerName.equals("bible_bilingual.db") || lowerName.endsWith(".db")) {
+                        if (preview.stagedBibleDbFile != null && !"bible_bilingual.db".equals(lowerName)) {
+                            zis.closeEntry();
+                            continue;
+                        }
                         File outFile = new File(stagingDir, "bible_bilingual.db");
                         if (!outFile.getCanonicalPath().startsWith(canonicalStaging)) {
                             cleanupStaging(preview);
@@ -907,6 +967,16 @@ public class HymnRepository {
             if (isApk) {
                 cleanupStaging(preview);
                 return HymnPackagePreview.failure("The selected file is an Android application package (.apk), not a hymn bundle.");
+            }
+
+            if (preview.hasBibleDatabase) {
+                Set<String> cols = AssetUtil.validateImportedBibleDatabase(preview.stagedBibleDbFile);
+                if (cols == null) {
+                    cleanupStaging(preview);
+                    return HymnPackagePreview.failure("The Bible database in this package is invalid or missing required verses tables/columns.");
+                }
+                preview.bibleTranslationCount = AssetUtil.countSupportedTranslations(cols);
+                preview.bibleTranslationsSummary = AssetUtil.formatTranslationsSummary(cols);
             }
 
             String jsonManifest = preferredJsonManifest != null ? preferredJsonManifest : fallbackJsonManifest;
@@ -961,16 +1031,17 @@ public class HymnRepository {
         }
 
         if (preview.hasBibleDatabase) {
-            preview.items.add(new HymnPreviewItem(
-                    "Holy Bible Database (5 Translations: Efik, KJV, RSV, BBE, NIV)",
-                    "bible",
-                    true,
-                    false,
-                    "Upgrades offline Bible database with all 5 translations"
-            ));
+            String summary = preview.bibleTranslationsSummary;
+            String title = preview.bibleTranslationCount > 0 && !summary.isEmpty()
+                    ? ("Holy Bible Database (" + preview.bibleTranslationCount + " Translations: " + summary + ")")
+                    : "Holy Bible Database";
+            String desc = preview.bibleTranslationCount > 0
+                    ? ("Upgrades offline Bible database with " + preview.bibleTranslationCount + " translation(s)")
+                    : "Upgrades offline Bible database";
+            preview.items.add(new HymnPreviewItem(title, "bible", true, false, desc));
         }
 
-        Map<String, ArrayList<HashMap<String, Object>>> toSave = new HashMap<>();
+        Map<String, ArrayList<HashMap<String, Object>>> previewByCat = new HashMap<>();
         Map<String, Map<String, Integer>> customTitleIndexByCat = new HashMap<>();
         Map<String, Map<String, HashMap<String, Object>>> baseItemsByCat = new HashMap<>();
 
@@ -979,37 +1050,22 @@ public class HymnRepository {
             String cat = sanitizeCategory(catObj != null ? catObj.toString() : null, CATEGORY_NEW);
             hymn.put("category", cat);
 
-            if (!toSave.containsKey(cat)) {
+            if (!previewByCat.containsKey(cat)) {
                 ArrayList<HashMap<String, Object>> existingCustom = loadCustomHymns(cat);
-                toSave.put(cat, existingCustom);
-                Map<String, Integer> idxMap = new HashMap<>(existingCustom.size() * 2 + 16);
-                for (int i = 0; i < existingCustom.size(); i++) {
-                    String t = getTitle(existingCustom.get(i));
-                    String pk = getHymnPrimaryIdKey(cat, t);
-                    String exact = t.isEmpty() ? "" : ("exact:" + t.toLowerCase(Locale.ROOT));
-                    if (!pk.isEmpty() && !idxMap.containsKey(pk)) idxMap.put(pk, i);
-                    if (!exact.isEmpty() && !idxMap.containsKey(exact)) idxMap.put(exact, i);
-                }
-                customTitleIndexByCat.put(cat, idxMap);
+                previewByCat.put(cat, existingCustom);
+                customTitleIndexByCat.put(cat, buildCustomIndexMap(cat, existingCustom));
             }
             if (!baseItemsByCat.containsKey(cat)) {
-                Map<String, HashMap<String, Object>> baseMap = new HashMap<>();
-                for (HashMap<String, Object> baseItem : loadBaseHymns(cat)) {
-                    String bt = getTitle(baseItem);
-                    String pk = getHymnPrimaryIdKey(cat, bt);
-                    String exact = bt.isEmpty() ? "" : ("exact:" + bt.toLowerCase(Locale.ROOT));
-                    if (!pk.isEmpty() && !baseMap.containsKey(pk)) baseMap.put(pk, baseItem);
-                    if (!exact.isEmpty() && !baseMap.containsKey(exact)) baseMap.put(exact, baseItem);
-                }
-                baseItemsByCat.put(cat, baseMap);
+                baseItemsByCat.put(cat, buildBaseItemMap(cat));
             }
 
-            ArrayList<HashMap<String, Object>> targetList = toSave.get(cat);
+            ArrayList<HashMap<String, Object>> targetList = previewByCat.get(cat);
             Map<String, Integer> customIdxMap = customTitleIndexByCat.get(cat);
             Map<String, HashMap<String, Object>> baseMap = baseItemsByCat.get(cat);
 
-            String title = getTitle(hymn);
-            boolean isUpdate = applyIncomingHymn(cat, targetList, customIdxMap, baseMap, hymn);
+            HashMap<String, Object> simCopy = new HashMap<>(hymn);
+            String title = getTitle(simCopy);
+            boolean isUpdate = applyIncomingHymn(cat, targetList, customIdxMap, baseMap, simCopy);
             if (isUpdate) {
                 preview.updatedHymnsCount++;
             } else {
@@ -1045,11 +1101,65 @@ public class HymnRepository {
             preview.items.add(new HymnPreviewItem(title, cat, isUpdate, hasScore, snippet));
         }
 
-        preview.toSave = toSave;
+        preview.incomingHymns = new ArrayList<>(incomingHymns);
         preview.totalHymns = incomingHymns.size();
         preview.scoresCount = preview.stagedScoreFiles.size();
         preview.isValid = true;
         return preview;
+    }
+
+    static boolean isIgnoredZipMetadataEntry(String rawEntryName) {
+        if (rawEntryName == null || rawEntryName.isEmpty()) return true;
+        String normalized = rawEntryName.replace('\\', '/');
+        while (normalized.startsWith("./") || normalized.startsWith("/")) {
+            normalized = normalized.startsWith("./") ? normalized.substring(2) : normalized.substring(1);
+        }
+        String lower = normalized.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("__macosx/") || lower.contains("/__macosx/")) {
+            return true;
+        }
+        String base = sanitizeFileName(normalized);
+        return base.isEmpty() || base.startsWith("._");
+    }
+
+    static boolean hasPdfHeader(File file) {
+        if (file == null || !file.isFile() || file.length() < 5) return false;
+        byte[] sig = new byte[5];
+        try (FileInputStream fis = new FileInputStream(file)) {
+            int read = fis.read(sig);
+            return read == 5
+                    && sig[0] == '%'
+                    && sig[1] == 'P'
+                    && sig[2] == 'D'
+                    && sig[3] == 'F'
+                    && sig[4] == '-';
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private Map<String, Integer> buildCustomIndexMap(String cat, List<HashMap<String, Object>> existingCustom) {
+        Map<String, Integer> idxMap = new HashMap<>(existingCustom.size() * 2 + 16);
+        for (int i = 0; i < existingCustom.size(); i++) {
+            String t = getTitle(existingCustom.get(i));
+            String pk = getHymnPrimaryIdKey(cat, t);
+            String exact = t.isEmpty() ? "" : ("exact:" + t.toLowerCase(Locale.ROOT));
+            if (!pk.isEmpty() && !idxMap.containsKey(pk)) idxMap.put(pk, i);
+            if (!exact.isEmpty() && !idxMap.containsKey(exact)) idxMap.put(exact, i);
+        }
+        return idxMap;
+    }
+
+    private Map<String, HashMap<String, Object>> buildBaseItemMap(String cat) {
+        Map<String, HashMap<String, Object>> baseMap = new HashMap<>();
+        for (HashMap<String, Object> baseItem : loadBaseHymns(cat)) {
+            String bt = getTitle(baseItem);
+            String pk = getHymnPrimaryIdKey(cat, bt);
+            String exact = bt.isEmpty() ? "" : ("exact:" + bt.toLowerCase(Locale.ROOT));
+            if (!pk.isEmpty() && !baseMap.containsKey(pk)) baseMap.put(pk, baseItem);
+            if (!exact.isEmpty() && !baseMap.containsKey(exact)) baseMap.put(exact, baseItem);
+        }
+        return baseMap;
     }
 
     public void cleanupStaging(HymnPackagePreview preview) {
@@ -1079,10 +1189,16 @@ public class HymnRepository {
         }
 
         int savedScores = 0;
+        int attemptedScores = 0;
+        int appliedNew = 0;
+        int appliedUpdated = 0;
         boolean bibleInstalled = false;
         try {
             if (preview.hasBibleDatabase && preview.stagedBibleDbFile != null && preview.stagedBibleDbFile.exists()) {
                 bibleInstalled = AssetUtil.installImportedBibleDatabase(mContext, preview.stagedBibleDbFile);
+                if (!bibleInstalled) {
+                    return new ImportResult(false, "Failed installing the Bible database. Existing data was preserved.");
+                }
             }
 
             if (!preview.stagedScoreFiles.isEmpty()) {
@@ -1098,32 +1214,71 @@ public class HymnRepository {
                     File outFile = new File(scoresDir, safeName);
                     if (!outFile.getCanonicalPath().startsWith(canonicalScores)) continue;
 
+                    attemptedScores++;
                     if (moveOrCopyFile(stagedFile, outFile)) {
                         savedScores++;
                     }
                 }
                 mImportedPdfCache = null;
+                if (savedScores < attemptedScores) {
+                    return new ImportResult(false, "Failed saving one or more musical score files. Please check available storage and try again.");
+                }
             }
 
-            for (Map.Entry<String, ArrayList<HashMap<String, Object>>> entry : preview.toSave.entrySet()) {
-                saveCustomHymns(entry.getKey(), entry.getValue());
+            if (!preview.incomingHymns.isEmpty()) {
+                Map<String, ArrayList<HashMap<String, Object>>> toSave = new HashMap<>();
+                Map<String, Map<String, Integer>> customIdxByCat = new HashMap<>();
+                Map<String, Map<String, HashMap<String, Object>>> baseByCat = new HashMap<>();
+
+                for (HashMap<String, Object> incoming : preview.incomingHymns) {
+                    if (incoming == null) continue;
+                    HashMap<String, Object> copy = new HashMap<>(incoming);
+                    Object catObj = copy.containsKey("category") ? copy.get("category") : copy.get("Category");
+                    String cat = sanitizeCategory(catObj != null ? catObj.toString() : null, CATEGORY_NEW);
+                    copy.put("category", cat);
+
+                    if (!toSave.containsKey(cat)) {
+                        ArrayList<HashMap<String, Object>> currentCustom = loadCustomHymns(cat);
+                        toSave.put(cat, currentCustom);
+                        customIdxByCat.put(cat, buildCustomIndexMap(cat, currentCustom));
+                        baseByCat.put(cat, buildBaseItemMap(cat));
+                    }
+
+                    boolean isUpdate = applyIncomingHymn(cat, toSave.get(cat), customIdxByCat.get(cat), baseByCat.get(cat), copy);
+                    if (isUpdate) {
+                        appliedUpdated++;
+                    } else {
+                        appliedNew++;
+                    }
+                }
+
+                if (!saveCustomHymnsBatch(toSave)) {
+                    return new ImportResult(false, "Failed saving imported hymns. Please check available storage and try again.");
+                }
             }
 
+            int totalApplied = appliedNew + appliedUpdated;
             StringBuilder msg = new StringBuilder();
             msg.append(String.format(Locale.getDefault(),
                     "Successfully imported %d hymn(s) (%d new, %d updated)",
-                    preview.totalHymns, preview.newHymnsCount, preview.updatedHymnsCount));
+                    totalApplied, appliedNew, appliedUpdated));
             if (savedScores > 0) {
                 msg.append(", ").append(savedScores).append(" musical score(s)");
             }
             if (bibleInstalled) {
-                msg.append(", and the full 5-translation Holy Bible database (Efik, KJV, RSV, BBE, NIV)");
+                String summary = preview.bibleTranslationsSummary;
+                if (preview.bibleTranslationCount > 0 && !summary.isEmpty()) {
+                    msg.append(", and the ").append(preview.bibleTranslationCount)
+                            .append("-translation Holy Bible database (").append(summary).append(")");
+                } else {
+                    msg.append(", and the Holy Bible database");
+                }
             }
             msg.append(".");
 
             ImportResult result = new ImportResult(true, msg.toString());
-            result.importedCount = preview.newHymnsCount;
-            result.updatedCount = preview.updatedHymnsCount;
+            result.importedCount = appliedNew;
+            result.updatedCount = appliedUpdated;
             result.scoresCount = savedScores;
             result.bibleUpdated = bibleInstalled;
             for (HymnPreviewItem item : preview.items) {
@@ -1161,36 +1316,50 @@ public class HymnRepository {
     }
 
     public List<HashMap<String, Object>> parseHymnsJson(String jsonStr) throws Exception {
+        return parseHymnsJsonStatic(jsonStr);
+    }
+
+    static List<HashMap<String, Object>> parseHymnsJsonStatic(String jsonStr) throws Exception {
         List<HashMap<String, Object>> list = new ArrayList<>();
         if (jsonStr == null || jsonStr.trim().isEmpty()) return list;
 
-        jsonStr = jsonStr.trim();
-        if (jsonStr.startsWith("[")) {
-            JSONArray arr = new JSONArray(jsonStr);
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject obj = arr.getJSONObject(i);
-                list.add(jsonObjectToMap(obj));
+        JsonElement parsed = JsonParser.parseString(jsonStr.trim());
+        if (parsed.isJsonArray()) {
+            JsonArray arr = parsed.getAsJsonArray();
+            for (int i = 0; i < arr.size(); i++) {
+                JsonElement el = arr.get(i);
+                if (el != null && el.isJsonObject()) {
+                    HashMap<String, Object> map = jsonObjectToMap(el.getAsJsonObject(), null);
+                    if (map != null) list.add(map);
+                }
             }
-        } else if (jsonStr.startsWith("{")) {
-            JSONObject root = new JSONObject(jsonStr);
-            if (root.has("hymns")) {
-                JSONArray arr = root.getJSONArray("hymns");
-                for (int i = 0; i < arr.length(); i++) {
-                    list.add(jsonObjectToMap(arr.getJSONObject(i)));
+        } else if (parsed.isJsonObject()) {
+            JsonObject root = parsed.getAsJsonObject();
+            if (root.has("hymns") && root.get("hymns").isJsonArray()) {
+                JsonArray arr = root.getAsJsonArray("hymns");
+                for (int i = 0; i < arr.size(); i++) {
+                    JsonElement el = arr.get(i);
+                    if (el != null && el.isJsonObject()) {
+                        HashMap<String, Object> map = jsonObjectToMap(el.getAsJsonObject(), null);
+                        if (map != null) list.add(map);
+                    }
                 }
             } else if (root.has("Title") || root.has("title")) {
-                list.add(jsonObjectToMap(root));
+                HashMap<String, Object> map = jsonObjectToMap(root, null);
+                if (map != null) list.add(map);
             } else {
-                Iterator<String> keys = root.keys();
-                while (keys.hasNext()) {
-                    String catKey = keys.next();
-                    Object val = root.get(catKey);
-                    if (val instanceof JSONArray) {
-                        JSONArray arr = (JSONArray) val;
-                        for (int i = 0; i < arr.length(); i++) {
-                            HashMap<String, Object> map = jsonObjectToMap(arr.getJSONObject(i));
-                            map.put("category", sanitizeCategory(catKey, CATEGORY_NEW));
-                            list.add(map);
+                for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+                    String catKey = entry.getKey() != null ? entry.getKey().toLowerCase(Locale.ROOT).trim() : "";
+                    if (!VALID_CATEGORIES.contains(catKey)) continue;
+                    JsonElement val = entry.getValue();
+                    if (val != null && val.isJsonArray()) {
+                        JsonArray arr = val.getAsJsonArray();
+                        for (int i = 0; i < arr.size(); i++) {
+                            JsonElement el = arr.get(i);
+                            if (el != null && el.isJsonObject()) {
+                                HashMap<String, Object> map = jsonObjectToMap(el.getAsJsonObject(), catKey);
+                                if (map != null) list.add(map);
+                            }
                         }
                     }
                 }
@@ -1199,18 +1368,56 @@ public class HymnRepository {
         return list;
     }
 
-    private HashMap<String, Object> jsonObjectToMap(JSONObject obj) {
-        HashMap<String, Object> map = new HashMap<>();
-        String title = obj.optString("Title", obj.optString("title", ""));
-        String lyrics = obj.optString("Lyrics", obj.optString("lyrics", ""));
-        String pdf = sanitizeFileName(obj.optString("PDF_File", obj.optString("pdf", obj.optString("pdf_file", ""))));
-        String category = sanitizeCategory(obj.optString("category", obj.optString("Category", CATEGORY_NEW)), CATEGORY_NEW);
+    private static String optJsonString(JsonObject obj, String fallback, String... keys) {
+        for (String key : keys) {
+            if (obj.has(key)) {
+                JsonElement el = obj.get(key);
+                if (el != null && el.isJsonPrimitive()) {
+                    return el.getAsString();
+                }
+            }
+        }
+        return fallback;
+    }
 
+    private static HashMap<String, Object> jsonObjectToMap(JsonObject obj, String categoryOverride) {
+        String title = optJsonString(obj, "", "Title", "title");
+        if (title == null || title.trim().isEmpty()) {
+            return null;
+        }
+        String lyrics = optJsonString(obj, "", "Lyrics", "lyrics");
+        String pdf = sanitizeFileName(optJsonString(obj, "", "PDF_File", "pdf", "pdf_file"));
+        String rawCat = categoryOverride != null
+                ? categoryOverride
+                : optJsonString(obj, CATEGORY_NEW, "category", "Category");
+        String category = sanitizeCategory(rawCat, CATEGORY_NEW);
+
+        HashMap<String, Object> map = new HashMap<>();
         map.put("Title", title);
         map.put("Lyrics", lyrics);
         map.put("PDF_File", pdf);
         map.put("category", category);
         return map;
+    }
+
+    static Map<String, ArrayList<HashMap<String, Object>>> buildExportManifest(
+            String category, List<HashMap<String, Object>> items) {
+        String sanitizedCat = sanitizeCategory(category, CATEGORY_NEW);
+        ArrayList<HashMap<String, Object>> clean = new ArrayList<>(items != null ? items.size() : 0);
+        if (items != null) {
+            for (HashMap<String, Object> item : items) {
+                if (item == null) continue;
+                HashMap<String, Object> copy = new HashMap<>();
+                for (Map.Entry<String, Object> e : item.entrySet()) {
+                    if (e.getKey() != null && !e.getKey().startsWith("_")) {
+                        copy.put(e.getKey(), e.getValue());
+                    }
+                }
+                copy.put("category", sanitizedCat);
+                clean.add(copy);
+            }
+        }
+        return Collections.singletonMap(sanitizedCat, clean);
     }
 
     public File exportHymnsPackage(String category) throws IOException {
@@ -1223,38 +1430,54 @@ public class HymnRepository {
         File cacheDir = new File(mContext.getCacheDir(), "exports");
         cacheDir.mkdirs();
         File exportFile = new File(cacheDir, "church_hymns_" + category + ".acc");
+        File tempFile = new File(cacheDir, "church_hymns_" + category + ".acc.tmp");
+        boolean replaced = false;
 
-        try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(exportFile))) {
-            zos.putNextEntry(new ZipEntry("hymns.json"));
-            String json = mGson.toJson(customHymns);
-            zos.write(json.getBytes(StandardCharsets.UTF_8));
-            zos.closeEntry();
+        try {
+            try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(tempFile))) {
+                zos.putNextEntry(new ZipEntry("hymns.json"));
+                String json = mGson.toJson(buildExportManifest(category, customHymns));
+                zos.write(json.getBytes(StandardCharsets.UTF_8));
+                zos.closeEntry();
 
-            File scoresDir = new File(mContext.getFilesDir(), SCORES_DIR);
-            Set<String> includedPdfs = new HashSet<>();
-            for (HashMap<String, Object> item : customHymns) {
-                Object pdfObj = item.get("PDF_File");
-                if (pdfObj != null && !pdfObj.toString().trim().isEmpty()) {
-                    String pdfName = sanitizeFileName(pdfObj.toString());
-                    if (!pdfName.isEmpty() && !includedPdfs.contains(pdfName)) {
-                        File pdfFile = new File(scoresDir, pdfName);
-                        if (pdfFile.exists()) {
-                            zos.putNextEntry(new ZipEntry(pdfName));
-                            try (FileInputStream fis = new FileInputStream(pdfFile)) {
-                                byte[] buf = new byte[16384];
-                                int len;
-                                while ((len = fis.read(buf)) != -1) {
-                                    zos.write(buf, 0, len);
+                File scoresDir = new File(mContext.getFilesDir(), SCORES_DIR);
+                Set<String> includedPdfs = new HashSet<>();
+                for (HashMap<String, Object> item : customHymns) {
+                    Object pdfObj = item.get("PDF_File");
+                    if (pdfObj != null && !pdfObj.toString().trim().isEmpty()) {
+                        String pdfName = sanitizeFileName(pdfObj.toString());
+                        if (!pdfName.isEmpty() && !includedPdfs.contains(pdfName)) {
+                            File pdfFile = new File(scoresDir, pdfName);
+                            if (pdfFile.exists()) {
+                                zos.putNextEntry(new ZipEntry(pdfName));
+                                try (FileInputStream fis = new FileInputStream(pdfFile)) {
+                                    byte[] buf = new byte[16384];
+                                    int len;
+                                    while ((len = fis.read(buf)) != -1) {
+                                        zos.write(buf, 0, len);
+                                    }
                                 }
+                                zos.closeEntry();
+                                includedPdfs.add(pdfName);
                             }
-                            zos.closeEntry();
-                            includedPdfs.add(pdfName);
                         }
                     }
                 }
             }
+            replaced = tempFile.renameTo(exportFile);
+            if (!replaced) {
+                if (exportFile.exists()) exportFile.delete();
+                replaced = tempFile.renameTo(exportFile);
+            }
+            if (!replaced) {
+                throw new IOException("Failed finalizing exported package file.");
+            }
+            return exportFile;
+        } finally {
+            if (!replaced && tempFile.exists()) {
+                tempFile.delete();
+            }
         }
-        return exportFile;
     }
 
     public synchronized void resetCategory(String category) {

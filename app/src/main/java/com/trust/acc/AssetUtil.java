@@ -255,26 +255,76 @@ public final class AssetUtil {
         return cols != null && cols.contains(columnId.toLowerCase());
     }
 
+    private static final String[] REQUIRED_VERSE_COLUMNS = {"book", "chapter", "verse", "efi", "kjv", "bbe"};
+    private static final String[] DISPLAY_TRANSLATION_IDS = {"efi", "kjv", "rsv", "bbe", "niv"};
+    private static final String[] DISPLAY_TRANSLATION_LABELS = {"Efik", "KJV", "RSV", "BBE", "NIV"};
+
+    static boolean hasRequiredVerseColumns(Set<String> cols) {
+        if (cols == null || cols.isEmpty()) return false;
+        for (String req : REQUIRED_VERSE_COLUMNS) {
+            if (!cols.contains(req)) return false;
+        }
+        return true;
+    }
+
+    static int countSupportedTranslations(Set<String> cols) {
+        if (cols == null || cols.isEmpty()) return 0;
+        int count = 0;
+        for (String id : DISPLAY_TRANSLATION_IDS) {
+            if (cols.contains(id)) count++;
+        }
+        return count;
+    }
+
+    static String formatTranslationsSummary(Set<String> cols) {
+        if (cols == null || cols.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < DISPLAY_TRANSLATION_IDS.length; i++) {
+            if (cols.contains(DISPLAY_TRANSLATION_IDS[i])) {
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(DISPLAY_TRANSLATION_LABELS[i]);
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Validates an imported SQLite Bible database before staging preview or installation.
+     * Returns the detected lowercase column set when valid, or null when corrupt/incomplete.
+     */
+    static Set<String> validateImportedBibleDatabase(File dbFile) {
+        if (dbFile == null || !dbFile.isFile() || dbFile.length() < 1024 * 1024) {
+            return null;
+        }
+        try (SQLiteDatabase testDb = SQLiteDatabase.openDatabase(
+                dbFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY)) {
+            Set<String> cols = inspectVerseColumns(testDb);
+            if (!hasRequiredVerseColumns(cols)) {
+                return null;
+            }
+            try (Cursor c = testDb.rawQuery("SELECT 1 FROM verses LIMIT 1", null)) {
+                if (!c.moveToFirst()) {
+                    return null;
+                }
+            }
+            return cols;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /**
      * Validates and installs an imported Bible SQLite database from an .acc pack,
      * unlocking all translations present in the pack (such as NIV and RSV).
      */
     public static boolean installImportedBibleDatabase(Context context, File stagedDbFile) {
-        if (stagedDbFile == null || !stagedDbFile.exists() || stagedDbFile.length() < 1024 * 1024) {
-            return false;
-        }
-        // Validate SQLite schema before installing
-        try (SQLiteDatabase testDb = SQLiteDatabase.openDatabase(
-                stagedDbFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY)) {
-            Set<String> cols = inspectVerseColumns(testDb);
-            if (!cols.contains("efi") || !cols.contains("kjv")) {
-                return false;
-            }
-        } catch (Exception e) {
+        if (validateImportedBibleDatabase(stagedDbFile) == null) {
             return false;
         }
 
         DB_LOCK.writeLock().lock();
+        File tempFile = null;
+        File backupFile = null;
         try {
             if (cachedBibleDb != null) {
                 try {
@@ -291,7 +341,10 @@ public final class AssetUtil {
                 parentDir.mkdirs();
             }
 
-            File tempFile = new File(parentDir, BIBLE_DB_ASSET + ".import.tmp");
+            tempFile = new File(parentDir, BIBLE_DB_ASSET + ".import.tmp");
+            backupFile = new File(parentDir, BIBLE_DB_ASSET + ".import.bak");
+            if (backupFile.exists()) backupFile.delete();
+
             try (InputStream in = new FileInputStream(stagedDbFile);
                  FileOutputStream out = new FileOutputStream(tempFile)) {
                 byte[] buf = new byte[16384];
@@ -300,25 +353,35 @@ public final class AssetUtil {
                     out.write(buf, 0, len);
                 }
                 out.flush();
+                out.getFD().sync();
             }
 
-            if (dbFile.exists()) {
-                dbFile.delete();
+            boolean replaced = tempFile.renameTo(dbFile);
+            if (!replaced) {
+                boolean backedUp = !dbFile.exists() || dbFile.renameTo(backupFile);
+                if (backedUp) {
+                    replaced = tempFile.renameTo(dbFile);
+                    if (!replaced && backupFile.exists()) {
+                        backupFile.renameTo(dbFile);
+                    }
+                }
             }
-            if (!tempFile.renameTo(dbFile)) {
+            if (!replaced) {
                 if (tempFile.exists()) tempFile.delete();
                 return false;
             }
+            if (backupFile.exists()) backupFile.delete();
 
             SharedPreferences metaPrefs = appCtx.getSharedPreferences(DB_META_PREFS, Context.MODE_PRIVATE);
             metaPrefs.edit()
                     .putBoolean(KEY_IMPORTED_BIBLE_PACK, true)
                     .putInt(KEY_EXTRACTED_DB_VERSION, CURRENT_BIBLE_DB_VERSION)
-                    .apply();
+                    .commit();
 
             ensureBibleDatabaseLocked(appCtx);
             return true;
         } catch (Exception e) {
+            if (tempFile != null && tempFile.exists()) tempFile.delete();
             return false;
         } finally {
             DB_LOCK.writeLock().unlock();

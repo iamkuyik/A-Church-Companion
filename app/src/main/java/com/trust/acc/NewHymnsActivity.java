@@ -315,7 +315,8 @@ public class NewHymnsActivity extends AppCompatActivity {
 					HymnRepository.getInstance(getApplicationContext()).inspectPackage(uri);
 			runOnUiThread(() -> {
 				if (isFinishing() || isDestroyed()) {
-					HymnRepository.getInstance(getApplicationContext()).cleanupStaging(preview);
+					AccApplication.ioExecutor().execute(() ->
+							HymnRepository.getInstance(getApplicationContext()).cleanupStaging(preview));
 					return;
 				}
 				dismissProgressDialog();
@@ -377,7 +378,10 @@ public class NewHymnsActivity extends AppCompatActivity {
 				label = preview.scoresCount + " Score" + (preview.scoresCount == 1 ? "" : "s");
 			}
 			if (preview.hasBibleDatabase) {
-				label = label.isEmpty() ? "5 Bibles" : (label + " • 5 Bibles");
+				String bibleLabel = preview.bibleTranslationCount > 0
+						? (preview.bibleTranslationCount + " Bible" + (preview.bibleTranslationCount == 1 ? "" : "s"))
+						: "Bible DB";
+				label = label.isEmpty() ? bibleLabel : (label + " • " + bibleLabel);
 			}
 			previewBinding.tvBadgeScores.setText(label);
 		} else {
@@ -424,10 +428,11 @@ public class NewHymnsActivity extends AppCompatActivity {
 				if (isFinishing() || isDestroyed()) return;
 				dismissProgressDialog();
 				if (result.success) {
+					loadHymnsAsync();
 					new AlertDialog.Builder(this)
 							.setTitle("Import Complete")
 							.setMessage(result.message)
-							.setPositiveButton("OK", (dialog, which) -> loadHymnsAsync())
+							.setPositiveButton("OK", null)
 							.show();
 				} else {
 					new AlertDialog.Builder(this)
@@ -544,13 +549,14 @@ public class NewHymnsActivity extends AppCompatActivity {
 
 			final String catLabel = categories[Math.max(0, selectedPos)];
 			AccApplication.ioExecutor().execute(() -> {
-				boolean exists = hymnTitleExists(catKey, title);
+				String existingTitle = HymnRepository.getInstance(getApplicationContext())
+						.findExistingHymnTitle(catKey, title);
 				runOnUiThread(() -> {
 					if (isFinishing() || isDestroyed()) return;
-					if (exists) {
+					if (existingTitle != null) {
 						new AlertDialog.Builder(this)
 								.setTitle("Replace Existing Hymn?")
-								.setMessage("A hymn titled \"" + title + "\" already exists in " + catLabel
+								.setMessage("\"" + existingTitle + "\" already exists in " + catLabel
 										+ ". Saving will replace its lyrics on this device while preserving any attached musical score.")
 								.setPositiveButton("Replace", (d, w) -> persistCustomHymnAsync(catKey, title, lyrics, dialog))
 								.setNegativeButton("Cancel", null)
@@ -563,16 +569,6 @@ public class NewHymnsActivity extends AppCompatActivity {
 		});
 
 		dialog.show();
-	}
-
-	private boolean hymnTitleExists(String category, String title) {
-		String needle = title.trim().toLowerCase(Locale.ROOT);
-		for (HashMap<String, Object> item : HymnRepository.getInstance(getApplicationContext()).getHymns(category)) {
-			Object t = item.get("Title");
-			if (t == null) t = item.get("title");
-			if (t != null && t.toString().trim().toLowerCase(Locale.ROOT).equals(needle)) return true;
-		}
-		return false;
 	}
 
 	private void persistCustomHymnAsync(String category, String title, String lyrics, AlertDialog dialog) {
